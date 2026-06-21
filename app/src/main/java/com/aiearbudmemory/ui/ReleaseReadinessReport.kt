@@ -31,6 +31,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
     val prototypeTts = providerSettings.usesPrototypePiperTts()
     val commercialLicenseReady = licenseState.isCommercialReleaseLicense
     val signedReleaseCandidate = appBuildInfo.isSignedReleaseCandidate
+    val currentVersionCrashes = crashReportSummary.currentVersionCrashCount
 
     val items = listOf(
         ReleaseReadinessItem(
@@ -149,8 +150,12 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
         ReleaseReadinessItem(
             title = "崩溃率监控",
             status = ReleaseReadinessStatus.Block,
-            detail = "当前支持本地崩溃捕获和手动导出；正式发布仍缺版本分布、crash-free 指标和生产级崩溃监控。",
-            blocksBeta = false,
+            detail = if (currentVersionCrashes > 0) {
+                "当前版本 ${crashReportSummary.currentVersionName}(${crashReportSummary.currentVersionCode?.toString() ?: "n/a"}) 已记录 $currentVersionCrashes 条本地崩溃；先导出问题报告并修复，再继续 Beta。正式发布仍需要 crash-free 指标和生产级崩溃监控。"
+            } else {
+                "当前版本暂无本地崩溃记录；正式发布仍缺版本分布、crash-free 指标和生产级崩溃监控。"
+            },
+            blocksBeta = currentVersionCrashes > 0,
             blocksCommercial = true
         )
     )

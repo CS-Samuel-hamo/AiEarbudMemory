@@ -6,6 +6,7 @@ import com.aiearbudmemory.data.MemoryCardEntity
 import com.aiearbudmemory.data.OutputArtifactEntity
 import com.aiearbudmemory.data.SessionSummaryEntity
 import com.aiearbudmemory.data.TurnEntity
+import com.aiearbudmemory.diagnostics.CrashReportSummary
 import com.aiearbudmemory.license.LicenseActivationSource
 import com.aiearbudmemory.license.LicenseState
 import com.aiearbudmemory.license.LicenseTier
@@ -135,6 +136,52 @@ class ReleaseReadinessReportTest {
     }
 
     @Test
+    fun currentVersionCrashBlocksBetaReadiness() {
+        val report = completeLoopState(
+            crashReportSummary = CrashReportSummary(
+                hasCrash = true,
+                count = 1,
+                currentVersionName = "0.1.0-test",
+                currentVersionCode = 1,
+                currentVersionCrashCount = 1,
+                latestException = IllegalStateException::class.java.name,
+                latestMessage = "boom"
+            )
+        ).releaseReadinessReport()
+
+        val crashItem = report.items.first { it.title == "崩溃率监控" }
+        assertFalse(report.betaReady)
+        assertEquals(ReleaseReadinessStatus.Block, crashItem.status)
+        assertTrue(crashItem.blocksBeta)
+        assertTrue(crashItem.detail.contains("当前版本"))
+        assertTrue(crashItem.detail.contains("1 条本地崩溃"))
+    }
+
+    @Test
+    fun oldVersionCrashDoesNotBlockCurrentBetaReadiness() {
+        val report = completeLoopState(
+            crashReportSummary = CrashReportSummary(
+                hasCrash = true,
+                count = 2,
+                latestVersionName = "0.0.9-old",
+                latestVersionCode = 1,
+                currentVersionName = "0.1.0-test",
+                currentVersionCode = 2,
+                currentVersionCrashCount = 0,
+                distinctVersionCount = 2,
+                latestException = RuntimeException::class.java.name,
+                latestMessage = "old crash"
+            )
+        ).releaseReadinessReport()
+
+        val crashItem = report.items.first { it.title == "崩溃率监控" }
+        assertTrue(report.betaReady)
+        assertEquals(ReleaseReadinessStatus.Block, crashItem.status)
+        assertFalse(crashItem.blocksBeta)
+        assertTrue(crashItem.detail.contains("暂无本地崩溃记录"))
+    }
+
+    @Test
     fun prototypePiperTtsBlocksBetaAndCommercialReadiness() {
         val report = completeLoopState(
             providerSettings = ProviderSettings(
@@ -186,7 +233,11 @@ class ReleaseReadinessReportTest {
         mockMode: Boolean = providerSettings.mockMode,
         includeVoiceInterrupt: Boolean = true,
         licenseState: LicenseState = LicenseState(),
-        appBuildInfo: AppBuildInfo = debugBuildInfo()
+        appBuildInfo: AppBuildInfo = debugBuildInfo(),
+        crashReportSummary: CrashReportSummary = CrashReportSummary(
+            currentVersionName = appBuildInfo.versionName,
+            currentVersionCode = appBuildInfo.versionCode
+        )
     ) = MainUiState(
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
@@ -203,7 +254,8 @@ class ReleaseReadinessReportTest {
         mockMode = mockMode,
         providerConfigErrors = providerSettings.validationErrors(),
         licenseState = licenseState,
-        appBuildInfo = appBuildInfo
+        appBuildInfo = appBuildInfo,
+        crashReportSummary = crashReportSummary
     )
 
     private fun debugBuildInfo() = AppBuildInfo(

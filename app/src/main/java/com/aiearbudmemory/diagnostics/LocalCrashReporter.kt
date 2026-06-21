@@ -15,13 +15,24 @@ data class CrashReportSummary(
     val latestAt: Long? = null,
     val latestThread: String = "",
     val latestException: String = "",
-    val latestMessage: String = ""
+    val latestMessage: String = "",
+    val latestVersionName: String = "",
+    val latestVersionCode: Int? = null,
+    val currentVersionName: String = "",
+    val currentVersionCode: Int? = null,
+    val currentVersionCrashCount: Int = 0,
+    val distinctVersionCount: Int = 0
 ) {
     fun label(): String =
         if (!hasCrash) {
             "无本地崩溃记录"
         } else {
-            "$count 条；最近 ${latestException.ifBlank { "Throwable" }}: ${latestMessage.take(80)}"
+            val currentText = if (currentVersionCrashCount > 0) {
+                "；当前版本 $currentVersionCrashCount 条"
+            } else {
+                ""
+            }
+            "$count 条$currentText；最近 ${latestException.ifBlank { "Throwable" }}: ${latestMessage.take(80)}"
         }
 }
 
@@ -67,15 +78,36 @@ class LocalCrashReporter internal constructor(
 
     fun latestSummary(): CrashReportSummary {
         val reports = listReports()
-        val latest = reports.firstOrNull() ?: return CrashReportSummary()
+        val latest = reports.firstOrNull() ?: return CrashReportSummary(
+            currentVersionName = appVersionName,
+            currentVersionCode = appVersionCode
+        )
         val text = latest.readText(Charsets.UTF_8)
+        val reportTexts = reports.map { it.readText(Charsets.UTF_8) }
+        val currentVersionCrashCount = reportTexts.count { reportText ->
+            reportText.lineValue("version_name") == appVersionName &&
+                reportText.lineValue("version_code").toIntOrNull() == appVersionCode
+        }
+        val distinctVersionCount = reportTexts
+            .map { reportText ->
+                "${reportText.lineValue("version_name")}#${reportText.lineValue("version_code")}"
+            }
+            .filterNot { it == "#" }
+            .distinct()
+            .size
         return CrashReportSummary(
             hasCrash = true,
             count = reports.size,
             latestAt = latest.name.removePrefix("crash-").removeSuffix(".txt").toLongOrNull(),
             latestThread = text.lineValue("thread"),
             latestException = text.lineValue("exception"),
-            latestMessage = text.lineValue("message")
+            latestMessage = text.lineValue("message"),
+            latestVersionName = text.lineValue("version_name"),
+            latestVersionCode = text.lineValue("version_code").toIntOrNull(),
+            currentVersionName = appVersionName,
+            currentVersionCode = appVersionCode,
+            currentVersionCrashCount = currentVersionCrashCount,
+            distinctVersionCount = distinctVersionCount
         )
     }
 

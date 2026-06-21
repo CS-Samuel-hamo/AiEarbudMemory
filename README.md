@@ -97,7 +97,7 @@ Implemented:
 - Settings includes a Beta readiness panel that separates what can be tested now, what blocks commercial release, provider self-test status, the recommended tester script, and the manual beta problem-report export path.
 - Settings includes a release hardening checklist that distinguishes local Beta readiness from formal commercial-release blockers such as payment/licensing, release signing, legal review, and crash monitoring.
 - Settings includes a real-phone Beta test script with one-tap step actions plus pass/fail marking for provider, domain, voice, conversation, summary, memory, artifact, export, and continue-last.
-- Settings advanced diagnostics can export and clear local crash reports captured by the app-level uncaught-exception handler.
+- Settings advanced diagnostics can export and clear local crash reports captured by the app-level uncaught-exception handler; crash summaries include the current build/version and current-version crash count.
 - Settings includes a local Beta metrics panel for first-output progress, generated/exported artifacts, continue-last usage, provider self-test pass/fail counts, and voice success/problem counts.
 - Settings includes a privacy disclosure panel that explains local storage, outbound provider conditions, memory confirmation, temporary web search context, export, diagnostics, and local data clearing.
 - Provider API keys are stored through a local SecretStore instead of ordinary DataStore; production Android uses Keystore-backed encryption, while tests use an in-memory store.
@@ -108,7 +108,7 @@ Implemented:
 - Beta problem reports and diagnostics include the first-loop completion report, so testers can show exactly where the learning workflow stalled.
 - Beta problem reports and diagnostics include the release hardening checklist, so tester feedback can be separated from formal launch blockers.
 - Beta problem reports and diagnostics include the real-phone Beta script status and any step-level pass/fail markers.
-- Beta problem reports and diagnostics include a local crash summary when crash reports exist.
+- Beta problem reports and diagnostics include a versioned local crash summary when crash reports exist, so current-version crashes can block Beta readiness before more testers receive the build.
 - Beta problem reports and diagnostics include local commercial-validation signals for Pro and Plus interest.
 - Beta problem reports and local JSON export include local-only `beta_events` so tester feedback can be tied to the funnel step without external analytics, including domain bundle exports.
 - Web search settings with DuckDuckGo default and Tavily/Brave advanced options.

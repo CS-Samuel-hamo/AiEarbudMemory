@@ -3154,7 +3154,11 @@ class MainViewModel(
         appendLine("[crash_summary]")
         appendLine("has_crash=${crash.hasCrash}")
         appendLine("count=${crash.count}")
+        appendLine("current_version=${crash.currentVersionName} (${crash.currentVersionCode?.toString() ?: "n/a"})")
+        appendLine("current_version_crashes=${crash.currentVersionCrashCount}")
+        appendLine("distinct_versions=${crash.distinctVersionCount}")
         appendLine("latest_at=${crash.latestAt?.toString() ?: "n/a"}")
+        appendLine("latest_version=${crash.latestVersionName} (${crash.latestVersionCode?.toString() ?: "n/a"})")
         appendLine("latest_thread=${crash.latestThread.redactedForExport()}")
         appendLine("latest_exception=${crash.latestException.redactedForExport()}")
         appendLine("latest_message=${crash.latestMessage.redactedForExport()}")
@@ -3236,7 +3240,7 @@ class MainViewModel(
                 add("Beta test script has ${scriptReport.failedCount} failed step(s); next unresolved step: ${scriptReport.nextStep?.title.orEmpty()}.")
             }
             if (crashReportSummary.hasCrash) {
-                add("Local crash reporter has ${crashReportSummary.count} stored crash report(s); latest: ${crashReportSummary.latestException} ${crashReportSummary.latestMessage}.")
+                add("Local crash reporter has ${crashReportSummary.count} stored crash report(s), ${crashReportSummary.currentVersionCrashCount} on current version ${crashReportSummary.currentVersionName}; latest: ${crashReportSummary.latestException} ${crashReportSummary.latestMessage}.")
             }
             commercialValidationReport().latestProSignal?.let {
                 add("Latest commercial validation signal: ${it.label}.")

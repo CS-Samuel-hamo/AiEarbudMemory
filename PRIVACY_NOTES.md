@@ -208,6 +208,7 @@ Current in-app disclosure panel:
 
 - Crash reports are captured locally through an app-level uncaught-exception handler.
 - Crash reports stay on device under app private storage unless the user manually exports them.
+- Crash summaries include version metadata and current-version crash counts so testers can decide whether a specific build should continue Beta testing.
 - Crash exports redact common API key, bearer token, `sk-...`, and `tvly-...` patterns.
 - Crash reports are for beta debugging, not external analytics.
 - Formal commercial release still requires a separate crash-free metric and incident review process if external telemetry is introduced.

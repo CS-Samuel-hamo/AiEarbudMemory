@@ -28,6 +28,31 @@ class LocalCrashReporterTest {
         assertEquals("worker", summary.latestThread)
         assertEquals(RuntimeException::class.java.name, summary.latestException)
         assertEquals("later", summary.latestMessage)
+        assertEquals("test", summary.latestVersionName)
+        assertEquals(1, summary.latestVersionCode)
+        assertEquals("test", summary.currentVersionName)
+        assertEquals(1, summary.currentVersionCode)
+        assertEquals(2, summary.currentVersionCrashCount)
+        assertEquals(1, summary.distinctVersionCount)
+    }
+
+    @Test
+    fun countsCrashesForCurrentVersionOnly() {
+        val oldReporter = reporter(versionName = "old", versionCode = 1)
+        oldReporter.recordCrash("main", IllegalStateException("old"), timestamp = 1000L)
+        val currentReporter = reporter(versionName = "new", versionCode = 2)
+        currentReporter.recordCrash("main", IllegalStateException("new"), timestamp = 2000L)
+        oldReporter.recordCrash("main", IllegalStateException("old-again"), timestamp = 3000L)
+
+        val summary = currentReporter.latestSummary()
+
+        assertEquals(3, summary.count)
+        assertEquals("old", summary.latestVersionName)
+        assertEquals(1, summary.latestVersionCode)
+        assertEquals("new", summary.currentVersionName)
+        assertEquals(2, summary.currentVersionCode)
+        assertEquals(1, summary.currentVersionCrashCount)
+        assertEquals(2, summary.distinctVersionCount)
     }
 
     @Test
@@ -67,6 +92,16 @@ class LocalCrashReporterTest {
         reportDir = File(temporaryFolder.root, "crash-reports"),
         appVersionName = "test",
         appVersionCode = 1,
+        clock = { 1234L }
+    )
+
+    private fun reporter(
+        versionName: String,
+        versionCode: Int
+    ) = LocalCrashReporter(
+        reportDir = File(temporaryFolder.root, "crash-reports"),
+        appVersionName = versionName,
+        appVersionCode = versionCode,
         clock = { 1234L }
     )
 }

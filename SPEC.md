@@ -455,7 +455,7 @@ Required coverage:
 - License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
 - Build readiness distinguishes debug, unsigned release, and signed release candidate builds. Debug APKs and unsigned release builds must remain blocked for formal commercial release.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
-- Local crash reporter stores recent uncaught exceptions on device, supports user-initiated export, and redacts common API key/token patterns.
+- Local crash reporter stores recent uncaught exceptions on device, records app version metadata, supports user-initiated export, reports current-version crash counts, blocks Beta readiness when the current build has crashes, and redacts common API key/token patterns.
 - Commercial-validation signals are stored as local beta events and exported only through user-initiated reports.
 - Conversation workflow router recognizes summary/artifact commands.
 - `记住这个` only generates preview before confirmation.
