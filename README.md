@@ -333,13 +333,15 @@ Install signed Beta APK:
 
 ```powershell
 .\tools\android\install_signed_beta_apk.ps1 `
-  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt" `
+  -CheckOnly
 ```
 
 If the phone already has a debug build, Android may reject the signed Beta
 because the signing certificates differ. The signed Beta installer will not
-uninstall automatically. Export data first, then try `-AllowKeepDataUninstall`
-to ask Android to keep app data while replacing the signing lineage. Use
-`-AllowDataLossUninstall` only if deleting old app-local data is acceptable.
+uninstall automatically. Run `-CheckOnly` first, export data from the old app,
+then try `-AllowKeepDataUninstall` to ask Android to keep app data while
+replacing the signing lineage. Use `-AllowDataLossUninstall` only if deleting
+old app-local data is acceptable.
 
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.

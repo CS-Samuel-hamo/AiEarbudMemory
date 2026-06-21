@@ -603,12 +603,14 @@ Install a signed Beta candidate:
 
 ```powershell
 .\tools\android\install_signed_beta_apk.ps1 `
-  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt" `
+  -CheckOnly
 ```
 
 The signed Beta installer must verify release signing, configured license public
 key, tests_run, `SIGNED_BETA_CANDIDATE`, and APK SHA256 before installing. It
-must not uninstall a mismatched debug build unless `-AllowKeepDataUninstall` or
+must support `-CheckOnly` without installing or uninstalling. It must not
+uninstall a mismatched debug build unless `-AllowKeepDataUninstall` or
 `-AllowDataLossUninstall` is explicitly passed. `-AllowKeepDataUninstall` uses
 Android's keep-data uninstall path; `-AllowDataLossUninstall` deletes old
 app-local data.

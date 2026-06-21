@@ -3,6 +3,7 @@ param(
     [string]$ReleaseReportPath = "app\build\outputs\release_candidate\release_candidate_report.txt",
     [string]$DistributionManifestPath,
     [string]$Serial = "",
+    [switch]$CheckOnly,
     [switch]$AllowKeepDataUninstall,
     [switch]$AllowDataLossUninstall,
     [switch]$NoLaunch,
@@ -84,6 +85,31 @@ function Invoke-Adb {
     return [pscustomobject]@{
         ExitCode = $exitCode
         Output = ($output -join [Environment]::NewLine)
+    }
+}
+
+function Write-InstalledPackageStatus($Adb, $Serial) {
+    $packagePath = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "pm", "path", "com.aiearbudmemory")
+    if ($packagePath.ExitCode -ne 0 -or -not ($packagePath.Output -match "package:")) {
+        Write-Host "Installed package: com.aiearbudmemory not found on $Serial"
+        return
+    }
+
+    Write-Host "Installed package: com.aiearbudmemory is present on $Serial"
+    $packagePath.Output.Split([Environment]::NewLine) |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+        ForEach-Object { Write-Host "  $_" }
+
+    $dump = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "dumpsys", "package", "com.aiearbudmemory")
+    if ($dump.ExitCode -eq 0) {
+        $interesting = $dump.Output.Split([Environment]::NewLine) |
+            Where-Object {
+                $_ -match "versionCode=|versionName=|firstInstallTime=|lastUpdateTime=|installerPackageName=|signing|Signing"
+            } |
+            Select-Object -First 12
+        foreach ($line in $interesting) {
+            Write-Host "  $($line.Trim())"
+        }
     }
 }
 
@@ -175,6 +201,15 @@ Write-Host "Installing signed Beta APK to $Serial"
 Write-Host "APK: $($apk.FullName)"
 Write-Host "Size: $sizeMb MB"
 Write-Host "SHA256: $hash"
+Write-InstalledPackageStatus -Adb $adb -Serial $Serial
+
+if ($CheckOnly) {
+    Write-Host ""
+    Write-Host "CheckOnly is set. No install or uninstall was attempted."
+    Write-Host "If the installed package uses a different signing key, normal install will fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE."
+    Write-Host "After exporting a backup from the old app, use -AllowKeepDataUninstall to try Android's keep-data migration path."
+    exit 0
+}
 
 $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apk.FullName)
 if ($install.ExitCode -ne 0) {
