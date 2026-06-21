@@ -338,7 +338,8 @@ Install signed Beta APK:
 
 If the phone already has a debug build, Android may reject the signed Beta
 because the signing certificates differ. The signed Beta installer will not
-uninstall automatically; export data first, then rerun with
+uninstall automatically. Export data first, then try `-AllowKeepDataUninstall`
+to ask Android to keep app data while replacing the signing lineage. Use
 `-AllowDataLossUninstall` only if deleting old app-local data is acceptable.
 
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.

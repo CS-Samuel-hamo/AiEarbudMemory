@@ -608,5 +608,7 @@ Install a signed Beta candidate:
 
 The signed Beta installer must verify release signing, configured license public
 key, tests_run, `SIGNED_BETA_CANDIDATE`, and APK SHA256 before installing. It
-must not uninstall a mismatched debug build unless `-AllowDataLossUninstall` is
-explicitly passed.
+must not uninstall a mismatched debug build unless `-AllowKeepDataUninstall` or
+`-AllowDataLossUninstall` is explicitly passed. `-AllowKeepDataUninstall` uses
+Android's keep-data uninstall path; `-AllowDataLossUninstall` deletes old
+app-local data.

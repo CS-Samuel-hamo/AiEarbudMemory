@@ -239,8 +239,10 @@ Install a signed Beta APK on a connected phone with:
 The installer verifies the signed release report, tests flag, license public
 key flag, distribution classification, and APK SHA256 before calling ADB. If a
 debug build with a different signing key is already installed, it does not
-uninstall automatically. Export or back up phone data first, then rerun with
-`-AllowDataLossUninstall` only if deleting the old app data is acceptable.
+uninstall automatically. Export or back up phone data first, then try
+`-AllowKeepDataUninstall` to ask Android to keep package data while replacing
+the APK signing lineage. Use `-AllowDataLossUninstall` only if deleting the old
+app data is acceptable.
 
 ## Store Review Pack
 

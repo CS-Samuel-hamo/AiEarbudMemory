@@ -3,6 +3,7 @@ param(
     [string]$ReleaseReportPath = "app\build\outputs\release_candidate\release_candidate_report.txt",
     [string]$DistributionManifestPath,
     [string]$Serial = "",
+    [switch]$AllowKeepDataUninstall,
     [switch]$AllowDataLossUninstall,
     [switch]$NoLaunch,
     [switch]$ShowLogs
@@ -88,6 +89,10 @@ function Invoke-Adb {
 
 $repoRoot = Resolve-RepoRoot
 Set-Location $repoRoot
+
+if ($AllowKeepDataUninstall -and $AllowDataLossUninstall) {
+    throw "Pass either -AllowKeepDataUninstall or -AllowDataLossUninstall, not both."
+}
 
 if ([string]::IsNullOrWhiteSpace($DistributionManifestPath)) {
     $latestDistribution = Latest-Directory (Join-Path $repoRoot "app\build\outputs\beta_distribution")
@@ -175,14 +180,31 @@ $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g"
 if ($install.ExitCode -ne 0) {
     Write-Host $install.Output
     $signatureMismatch = $install.Output -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|inconsistent certificates"
-    if ($signatureMismatch -and -not $AllowDataLossUninstall) {
+    if ($signatureMismatch -and -not $AllowKeepDataUninstall -and -not $AllowDataLossUninstall) {
         Write-Host ""
         Write-Host "Install failed because the phone likely has a debug build signed with a different key."
         Write-Host "No data was deleted."
-        Write-Host "Back up/export app data first, then rerun with -AllowDataLossUninstall only if you accept uninstalling the old app."
+        Write-Host "First try exporting a backup from the old app."
+        Write-Host "Then rerun with -AllowKeepDataUninstall to try Android's keep-data uninstall path."
+        Write-Host "Use -AllowDataLossUninstall only if deleting old app-local data is acceptable."
         exit 4
     }
-    if ($signatureMismatch -and $AllowDataLossUninstall) {
+    if (-not $signatureMismatch) {
+        throw "adb install failed with exit code $($install.ExitCode)"
+    } elseif ($AllowKeepDataUninstall) {
+        Write-Warning "AllowKeepDataUninstall is set. Running 'adb uninstall -k com.aiearbudmemory' will remove the old APK but ask Android to keep app-local data."
+        Write-Warning "Data preservation is device/OS dependent. Keep an app export/backup if the old build can still open."
+        $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "-k", "com.aiearbudmemory")
+        Write-Host $uninstall.Output
+        if ($uninstall.ExitCode -ne 0) {
+            throw "adb uninstall -k failed with exit code $($uninstall.ExitCode)"
+        }
+        $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apk.FullName)
+        Write-Host $install.Output
+        if ($install.ExitCode -ne 0) {
+            throw "adb install after keep-data uninstall failed with exit code $($install.ExitCode)"
+        }
+    } elseif ($AllowDataLossUninstall) {
         Write-Warning "AllowDataLossUninstall is set. Uninstalling com.aiearbudmemory will delete app-local data on the phone."
         $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "com.aiearbudmemory")
         Write-Host $uninstall.Output
@@ -194,8 +216,6 @@ if ($install.ExitCode -ne 0) {
         if ($install.ExitCode -ne 0) {
             throw "adb install after uninstall failed with exit code $($install.ExitCode)"
         }
-    } else {
-        throw "adb install failed with exit code $($install.ExitCode)"
     }
 } else {
     Write-Host $install.Output
