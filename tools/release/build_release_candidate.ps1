@@ -142,6 +142,9 @@ if (-not $SkipTests) {
     Invoke-Step "Run offline license tool self-test" {
         & .\tools\license\test_license_tool.ps1
     }
+    Invoke-Step "Run raw backup conversion self-test" {
+        & .\tools\android\test_raw_db_backup_to_json.ps1
+    }
 }
 
 Invoke-Step "Build release APK" {

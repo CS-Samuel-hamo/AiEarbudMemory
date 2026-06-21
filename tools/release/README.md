@@ -152,6 +152,7 @@ The script runs:
 
 - `testDebugUnitTest`
 - `tools/license/test_license_tool.ps1`
+- `tools/android/test_raw_db_backup_to_json.ps1`
 - `assembleRelease`
 - release APK discovery
 - `BuildConfig` checks for `RELEASE_SIGNING_CONFIGURED=true`

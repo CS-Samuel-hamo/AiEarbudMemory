@@ -156,6 +156,11 @@ Offline license tooling:
 - `tools/release/issue_beta_license.ps1` safely issues per-tester signed Pro tokens from the repository-external release secrets directory, verifies each token, writes a manifest and handoff, and rejects direct personal identifiers in license subjects.
 - Generated private keys and license tokens are ignored by git; keep production key material outside this workspace.
 
+Migration backup tooling:
+
+- `tools/android/convert_raw_db_backup_to_json.ps1` converts a raw Room database `.tar` backup into a JSON fallback with the same top-level arrays as the in-app local backup export.
+- `tools/android/test_raw_db_backup_to_json.ps1` creates a temporary SQLite backup fixture, runs the converter, and verifies that provider configs and embedding vectors are not exported.
+
 ## Provider Settings
 
 Settings supports:
@@ -201,6 +206,7 @@ $env:JAVA_HOME='D:\androidstudio\jbr'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" testDebugUnitTest --no-daemon --max-workers=1
 .\tools\license\test_license_tool.ps1
+.\tools\android\test_raw_db_backup_to_json.ps1
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" assembleDebug --no-daemon --max-workers=1
 ```
 
