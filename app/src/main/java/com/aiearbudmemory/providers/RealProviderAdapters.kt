@@ -204,9 +204,9 @@ class AndroidTextToSpeechProvider(
 ) : InterruptibleTtsProvider {
     override suspend fun synthesize(request: TtsRequest): TtsResult =
         withContext(Dispatchers.Main.immediate) {
-            val ok = player.speak(request.text)
+            val ok = player.speakAndWait(request.text)
             if (!ok) {
-                val detail = player.state.value.lastError ?: "Android TextToSpeech is not ready."
+                val detail = player.state.value.lastError ?: "Android TextToSpeech was interrupted."
                 throw ProviderConfigException(detail)
             }
             TtsResult(

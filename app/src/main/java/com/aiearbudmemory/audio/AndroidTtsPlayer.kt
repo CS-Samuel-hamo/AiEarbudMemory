@@ -10,17 +10,22 @@ import android.util.Log
 import com.aiearbudmemory.diagnostics.AiEarbudLog
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow(TtsDiagnostics(state = "Initializing"))
     val state: StateFlow<TtsDiagnostics> = _state.asStateFlow()
+    private val utteranceLock = Any()
     private var tts: TextToSpeech? = null
     private var ready = false
     private var pendingInitStatus: Int? = null
+    private var activeUtteranceId: String? = null
+    private var activeUtteranceCompletion: CompletableDeferred<Boolean>? = null
 
     init {
         tts = createTextToSpeech()
@@ -58,12 +63,14 @@ class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
 
                     override fun onDone(utteranceId: String?) {
                         _state.value = _state.value.copy(state = "Ready")
+                        completeUtterance(utteranceId, ok = true)
                     }
 
                     @Deprecated("Deprecated by Android SDK")
                     override fun onError(utteranceId: String?) {
                         _state.value = _state.value.copy(state = "Error", lastError = "TTS 播放失败")
                         Log.w(AiEarbudLog.TTS, "android_tts_utterance_error id=$utteranceId")
+                        completeUtterance(utteranceId, ok = false)
                     }
                 }
             )
@@ -79,7 +86,7 @@ class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speak(text: String): Boolean {
+    suspend fun speakAndWait(text: String): Boolean {
         val trimmed = text.trim()
         if (trimmed.isBlank()) return true
         val engine = tts
@@ -90,6 +97,8 @@ class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
             return false
         }
         val utteranceId = UUID.randomUUID().toString()
+        val completion = CompletableDeferred<Boolean>()
+        registerUtterance(utteranceId, completion)
         _state.value = TtsDiagnostics(state = "Queued", lastUtterance = trimmed.take(40))
         Log.d(AiEarbudLog.TTS, "android_tts_speak_queued id=$utteranceId textChars=${trimmed.length}")
         val result = engine.speak(trimmed, TextToSpeech.QUEUE_FLUSH, Bundle(), utteranceId)
@@ -97,14 +106,25 @@ class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
         if (!ok) {
             _state.value = _state.value.copy(state = "Error", lastError = "TTS speak 调用失败")
             Log.w(AiEarbudLog.TTS, "android_tts_speak_failed result=$result")
+            completeUtterance(utteranceId, ok = false)
         }
-        return ok
+        if (!ok) return false
+        val completed = withTimeoutOrNull(ttsTimeoutMs(trimmed)) {
+            completion.await()
+        }
+        if (completed == null) {
+            Log.w(AiEarbudLog.TTS, "android_tts_speak_timeout id=$utteranceId textChars=${trimmed.length}")
+            stop()
+            return false
+        }
+        return completed
     }
 
     fun stop() {
         runCatching {
             tts?.stop()
         }
+        completeUtterance(null, ok = false)
         if (ready) {
             _state.value = _state.value.copy(state = "Ready")
         }
@@ -118,8 +138,36 @@ class AndroidTtsPlayer(context: Context) : TextToSpeech.OnInitListener {
         }
         tts = null
         ready = false
+        completeUtterance(null, ok = false)
         _state.value = TtsDiagnostics(state = "Shutdown")
     }
+
+    private fun registerUtterance(utteranceId: String, completion: CompletableDeferred<Boolean>) {
+        val previous = synchronized(utteranceLock) {
+            val pending = activeUtteranceCompletion
+            activeUtteranceId = utteranceId
+            activeUtteranceCompletion = completion
+            pending
+        }
+        previous?.complete(false)
+    }
+
+    private fun completeUtterance(utteranceId: String?, ok: Boolean) {
+        val completion = synchronized(utteranceLock) {
+            if (utteranceId != null && utteranceId != activeUtteranceId) {
+                null
+            } else {
+                val pending = activeUtteranceCompletion
+                activeUtteranceId = null
+                activeUtteranceCompletion = null
+                pending
+            }
+        }
+        completion?.complete(ok)
+    }
+
+    private fun ttsTimeoutMs(text: String): Long =
+        (10_000L + text.length * 350L).coerceIn(30_000L, 180_000L)
 
     private fun createTextToSpeech(): TextToSpeech {
         val enginePackage = configuredEnginePackage()
