@@ -639,7 +639,10 @@ or no JSON export exists, it must write a report and instruct the tester to
 export/copy the JSON manually. When `run-as` is available but no JSON export
 exists, it may collect a raw Room database `.tar` backup from the old app's
 `databases` directory as migration evidence; the report must clearly mark that
-this is not a user-facing JSON import.
+this is not a user-facing JSON import. A desktop conversion helper must be able
+to read that raw `.tar` backup, open the Room SQLite database in a temporary
+directory, and produce a JSON fallback containing the same backup arrays as the
+in-app export while omitting provider configs and embedding vectors.
 
 Post-install verification:
 

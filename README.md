@@ -366,7 +366,16 @@ If the old app can still open, tap `资料库 -> 分享 JSON` or
 If no JSON export exists but the old debuggable app still allows ADB `run-as`,
 the collector falls back to a raw Room database `.tar` evidence file. This is
 acceptable as migration safety evidence, but JSON remains the preferred
-user-readable backup.
+user-readable backup. Convert a raw `.tar` into a JSON fallback before migration
+when possible:
+
+```powershell
+.\tools\android\convert_raw_db_backup_to_json.ps1 `
+  -BackupEvidencePath "D:\path\to\aiearbudmemory-raw-db-backup.tar"
+```
+
+The conversion helper exports the same top-level arrays as the in-app JSON
+backup path and intentionally omits provider configs and embedding vectors.
 
 After a real install, the signed Beta installer automatically runs the phone
 verification helper against the distribution manifest. You can still re-run the

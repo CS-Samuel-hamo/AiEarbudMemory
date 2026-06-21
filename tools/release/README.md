@@ -272,7 +272,13 @@ The helper is read-only: it uses ADB `run-as` to copy the latest
 report under `app\build\outputs\backup_evidence\<timestamp>`. If no JSON export
 exists but `run-as` can read the old debug install, it falls back to a raw Room
 database `.tar` backup. Treat that `.tar` as migration safety evidence, not as a
-user-facing JSON import.
+user-facing JSON import. Convert the raw `.tar` into a JSON fallback before
+migration when possible:
+
+```powershell
+.\tools\android\convert_raw_db_backup_to_json.ps1 `
+  -BackupEvidencePath "D:\path\to\aiearbudmemory-raw-db-backup.tar"
+```
 
 After a real install, `install_signed_beta_apk.ps1` automatically verifies that
 the phone is running the signed Beta from the distribution manifest. You can

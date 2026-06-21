@@ -281,6 +281,8 @@ if ([string]::IsNullOrWhiteSpace($RemoteFile)) {
         Write-Host "Report: $reportPath"
         Write-Host "Use this with install_signed_beta_apk.ps1:"
         Write-Host "  -BackupEvidencePath `"$($rawBackup.File)`""
+        Write-Host "Optional JSON fallback conversion:"
+        Write-Host "  .\tools\android\convert_raw_db_backup_to_json.ps1 -BackupEvidencePath `"$($rawBackup.File)`""
         exit 0
     }
 
