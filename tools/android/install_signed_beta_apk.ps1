@@ -66,8 +66,13 @@ function Latest-Directory($Path) {
         Select-Object -First 1
 }
 
-function Invoke-Adb($Adb, $Serial, $Args) {
-    $output = & $Adb -s $Serial @Args 2>&1
+function Invoke-Adb {
+    param(
+        [string]$Adb,
+        [string]$Serial,
+        [string[]]$AdbArgs
+    )
+    $output = & $Adb -s $Serial @AdbArgs 2>&1
     return [pscustomobject]@{
         ExitCode = $LASTEXITCODE
         Output = ($output -join [Environment]::NewLine)
@@ -159,7 +164,7 @@ Write-Host "APK: $($apk.FullName)"
 Write-Host "Size: $sizeMb MB"
 Write-Host "SHA256: $hash"
 
-$install = Invoke-Adb $adb $Serial @("install", "-r", "-g", $apk.FullName)
+$install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apk.FullName)
 if ($install.ExitCode -ne 0) {
     Write-Host $install.Output
     $signatureMismatch = $install.Output -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|inconsistent certificates"
@@ -172,12 +177,12 @@ if ($install.ExitCode -ne 0) {
     }
     if ($signatureMismatch -and $AllowDataLossUninstall) {
         Write-Warning "AllowDataLossUninstall is set. Uninstalling com.aiearbudmemory will delete app-local data on the phone."
-        $uninstall = Invoke-Adb $adb $Serial @("uninstall", "com.aiearbudmemory")
+        $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "com.aiearbudmemory")
         Write-Host $uninstall.Output
         if ($uninstall.ExitCode -ne 0) {
             throw "adb uninstall failed with exit code $($uninstall.ExitCode)"
         }
-        $install = Invoke-Adb $adb $Serial @("install", "-r", "-g", $apk.FullName)
+        $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apk.FullName)
         Write-Host $install.Output
         if ($install.ExitCode -ne 0) {
             throw "adb install after uninstall failed with exit code $($install.ExitCode)"
@@ -191,7 +196,7 @@ if ($install.ExitCode -ne 0) {
 
 if (-not $NoLaunch) {
     Write-Host "Starting AiEarbudMemory"
-    $start = Invoke-Adb $adb $Serial @("shell", "am", "start", "-n", "com.aiearbudmemory/.MainActivity")
+    $start = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "am", "start", "-n", "com.aiearbudmemory/.MainActivity")
     Write-Host $start.Output
     if ($start.ExitCode -ne 0) {
         throw "adb start failed with exit code $($start.ExitCode)"
