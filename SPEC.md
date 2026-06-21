@@ -491,7 +491,6 @@ Signed release candidates must be built only with local environment variables or
 
 ```powershell
 .\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
-. "D:\secure\aiearbudmemory-release\release.env.ps1"
 ```
 
 ```powershell
@@ -537,6 +536,7 @@ External tester packages must pass the mechanical Beta release audit before dist
 
 ```powershell
 .\tools\release\prepare_beta_release.ps1 `
+  -ReleaseSecretsDir "D:\secure\aiearbudmemory-release" `
   -TesterCohort "first-10-testers" `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001" `

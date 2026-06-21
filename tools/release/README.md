@@ -9,7 +9,6 @@ First create release secrets outside the repository:
 
 ```powershell
 .\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
-. "D:\secure\aiearbudmemory-release\release.env.ps1"
 ```
 
 The bootstrap script generates:
@@ -21,6 +20,9 @@ The bootstrap script generates:
 - `release-secrets-manifest.txt` with non-secret fingerprints and file paths
 
 Keep the entire output directory outside the repository and backup it securely.
+The Beta preparation script can load that repository-external environment with
+`-ReleaseSecretsDir` or `-ReleaseEnvFile`; it refuses release environment files
+inside the repository.
 
 ## Issue A Beta Pro License
 
@@ -85,6 +87,7 @@ pack, runs preflight, runs the signed Beta audit, and writes a run report:
 
 ```powershell
 .\tools\release\prepare_beta_release.ps1 `
+  -ReleaseSecretsDir "D:\secure\aiearbudmemory-release" `
   -TesterCohort "first-10-testers" `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001" `

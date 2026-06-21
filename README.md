@@ -216,7 +216,6 @@ Generate local release secrets outside the repository:
 
 ```powershell
 .\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
-. "D:\secure\aiearbudmemory-release\release.env.ps1"
 ```
 
 ```powershell
@@ -262,6 +261,7 @@ Beta release audit:
 
 ```powershell
 .\tools\release\prepare_beta_release.ps1 `
+  -ReleaseSecretsDir "D:\secure\aiearbudmemory-release" `
   -TesterCohort "first-10-testers" `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001" `

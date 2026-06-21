@@ -4,6 +4,8 @@ param(
     [string]$SupportEmail = "support@example.com",
     [string]$PrivacyUrl = "TBD",
     [string]$WebsiteUrl = "TBD",
+    [string]$ReleaseEnvFile,
+    [string]$ReleaseSecretsDir,
     [string]$LedgerDir,
     [string]$TesterLabel,
     [switch]$UnsignedValidation
@@ -51,8 +53,36 @@ function Invoke-Step($Description, [scriptblock]$Block) {
     }
 }
 
+function Assert-OutsideRepo($RepoRoot, $TargetPath, $Description) {
+    $repoFull = [System.IO.Path]::GetFullPath($RepoRoot).TrimEnd('\')
+    $targetFull = [System.IO.Path]::GetFullPath($TargetPath).TrimEnd('\')
+    if ($targetFull.Equals($repoFull, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $targetFull.StartsWith("$repoFull\", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to load $Description from inside the repository: $targetFull"
+    }
+}
+
 $repoRoot = Resolve-RepoRoot
 Set-Location $repoRoot
+
+if ($ReleaseEnvFile -and $ReleaseSecretsDir) {
+    throw "Pass either -ReleaseEnvFile or -ReleaseSecretsDir, not both."
+}
+if ($ReleaseSecretsDir) {
+    $ReleaseEnvFile = Join-Path ([System.IO.Path]::GetFullPath($ReleaseSecretsDir)) "release.env.ps1"
+}
+if ($ReleaseEnvFile) {
+    $releaseEnvFull = [System.IO.Path]::GetFullPath($ReleaseEnvFile)
+    Assert-OutsideRepo $repoRoot $releaseEnvFull "release environment file"
+    if ([System.IO.Path]::GetFileName($releaseEnvFull) -ne "release.env.ps1") {
+        throw "Release environment file must be named release.env.ps1: $releaseEnvFull"
+    }
+    if (-not (Test-Path -LiteralPath $releaseEnvFull)) {
+        throw "Release environment file does not exist: $releaseEnvFull"
+    }
+    Write-Host "Loading release environment from: $releaseEnvFull"
+    . $releaseEnvFull
+}
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $runDir = Join-Path $repoRoot "app\build\outputs\beta_release_runs\$timestamp"
@@ -137,6 +167,8 @@ $runReport = @(
     "generated_at=$(Get-Date -Format o)",
     "unsigned_validation=$UnsignedValidation",
     "tester_cohort=$TesterCohort",
+    "release_env_file_loaded=$(-not [string]::IsNullOrWhiteSpace($ReleaseEnvFile))",
+    "release_env_file=$ReleaseEnvFile",
     "release_report=$releaseReportPath",
     "release_git_commit=$($release["git_commit"])",
     "release_tests_run=$($release["tests_run"])",
