@@ -65,6 +65,8 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
     val providerFailed = !providerSettings.mockMode &&
         betaEvents.latestNamed("llm_self_test_failed", "web_search_self_test_failed") != null &&
         !providerGuide.readyForRealProviderTest
+    val signedBetaInstalled = appBuildInfo.isSignedReleaseCandidate
+    val unsignedReleaseInstalled = appBuildInfo.isReleaseBuild && !appBuildInfo.releaseSigningConfigured
     val domainName = domains.firstOrNull { it.id == activeDomainId }?.name.orEmpty()
     val hasUserDomain = activeDomainId != com.aiearbudmemory.data.BuiltInDomains.DEFAULT_DOMAIN_ID &&
         domainName.isNotBlank()
@@ -85,6 +87,15 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
         audioDiagnostics.lastAudioError != null
 
     val steps = listOf(
+        step(
+            id = "install",
+            title = "安装 signed beta",
+            actionLabel = "验证安装",
+            instruction = "确认手机正在运行本次 signed beta 包。安装后用 verify_signed_beta_install.ps1 核对 APK SHA；旧 phase-a/debug 包不要继续做商业 Beta 验证。",
+            autoPassed = signedBetaInstalled,
+            autoFailed = unsignedReleaseInstalled,
+            evidence = "build=${appBuildInfo.displayLabel()}; type=${appBuildInfo.buildType}; signed=${appBuildInfo.releaseSigningConfigured}; debuggable=${appBuildInfo.isDebuggable}"
+        ),
         step(
             id = "provider",
             title = "Provider/LLM",

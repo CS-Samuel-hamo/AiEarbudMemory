@@ -6,6 +6,7 @@ import com.aiearbudmemory.data.MemoryCardEntity
 import com.aiearbudmemory.data.OutputArtifactEntity
 import com.aiearbudmemory.data.SessionSummaryEntity
 import com.aiearbudmemory.data.TurnEntity
+import com.aiearbudmemory.release.AppBuildInfo
 import com.aiearbudmemory.ui.BETA_SCRIPT_STEP_FAILED
 import com.aiearbudmemory.ui.BETA_SCRIPT_STEP_PASSED
 import com.aiearbudmemory.ui.BetaScriptStepStatus
@@ -18,14 +19,26 @@ import org.junit.Test
 
 class BetaTestScriptTest {
     @Test
-    fun defaultMockStatePassesOnlyProviderSetup() {
+    fun defaultMockStateRequiresSignedBetaInstallBeforePhoneScript() {
         val report = MainUiState().betaTestScriptReport()
 
+        assertEquals(BetaScriptStepStatus.Pending, report.steps.first { it.id == "install" }.status)
         assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "provider" }.status)
         assertTrue(report.steps.all { it.actionLabel.isNotBlank() })
         assertEquals(BetaScriptStepStatus.Pending, report.steps.first { it.id == "domain" }.status)
         assertFalse(report.isComplete)
-        assertEquals("domain", report.nextStep?.id)
+        assertEquals("install", report.nextStep?.id)
+    }
+
+    @Test
+    fun unsignedReleaseBuildFailsInstallStep() {
+        val report = MainUiState(
+            appBuildInfo = signedLikeBuild(releaseSigningConfigured = false)
+        ).betaTestScriptReport()
+
+        assertEquals(BetaScriptStepStatus.Failed, report.steps.first { it.id == "install" }.status)
+        assertFalse(report.isComplete)
+        assertEquals("install", report.nextStep?.id)
     }
 
     @Test
@@ -81,6 +94,7 @@ class BetaTestScriptTest {
         extraEvents: List<BetaEventEntity> = emptyList(),
         includeVoiceInterrupt: Boolean = true
     ) = MainUiState(
+        appBuildInfo = signedLikeBuild(),
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
         turns = listOf(userTurn()),
@@ -178,6 +192,17 @@ class BetaTestScriptTest {
         sessionId = "session-1",
         metadata = metadata,
         createdAt = createdAt
+    )
+
+    private fun signedLikeBuild(
+        releaseSigningConfigured: Boolean = true
+    ) = AppBuildInfo(
+        buildType = "release",
+        buildChannel = "beta",
+        versionName = "0.1.0-beta",
+        versionCode = 2,
+        isDebuggable = false,
+        releaseSigningConfigured = releaseSigningConfigured
     )
 
     private companion object {
