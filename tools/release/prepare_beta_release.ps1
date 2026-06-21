@@ -59,26 +59,26 @@ $runDir = Join-Path $repoRoot "app\build\outputs\beta_release_runs\$timestamp"
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 
 $releaseReportPath = Join-Path $repoRoot "app\build\outputs\release_candidate\release_candidate_report.txt"
-$buildArgs = @()
-$packageArgs = @(
-    "-TesterCohort", $TesterCohort,
-    "-Notes", $Notes
-)
-$preflightArgs = @()
+$buildParams = @{}
+$packageParams = @{
+    TesterCohort = $TesterCohort
+    Notes = $Notes
+}
+$preflightParams = @{}
 
 if ($UnsignedValidation) {
     Write-Warning "UnsignedValidation is set. This run is internal pipeline validation only and must not be sent to external testers."
-    $buildArgs += "-AllowUnsigned"
-    $packageArgs += "-AllowUnsigned"
-    $preflightArgs += "-AllowUnsignedValidation"
+    $buildParams["AllowUnsigned"] = $true
+    $packageParams["AllowUnsigned"] = $true
+    $preflightParams["AllowUnsignedValidation"] = $true
 }
 
 Invoke-Step "Build release candidate" {
-    & .\tools\release\build_release_candidate.ps1 @buildArgs
+    & .\tools\release\build_release_candidate.ps1 @buildParams
 }
 
 Invoke-Step "Package beta distribution handoff" {
-    & .\tools\release\package_beta_distribution.ps1 @packageArgs
+    & .\tools\release\package_beta_distribution.ps1 @packageParams
 }
 
 $latestDistribution = Latest-Directory (Join-Path $repoRoot "app\build\outputs\beta_distribution")
@@ -103,7 +103,7 @@ Invoke-Step "Generate store review pack" {
 
 Invoke-Step "Run release environment preflight" {
     & .\tools\release\check_release_environment.ps1 `
-        @preflightArgs `
+        @preflightParams `
         -ReleaseReportPath $releaseReportPath `
         -DistributionManifestPath $distributionManifestPath `
         -StoreReviewPackDir $storeReviewPackDir
