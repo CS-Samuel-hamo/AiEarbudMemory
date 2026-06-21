@@ -35,6 +35,8 @@ import com.aiearbudmemory.providers.SttRequest
 import com.aiearbudmemory.providers.TtsRequest
 import com.aiearbudmemory.providers.EmbeddingRequest
 import com.aiearbudmemory.providers.effectiveLlmModel
+import com.aiearbudmemory.release.AppBuildInfo
+import com.aiearbudmemory.release.AppBuildInfoProvider
 import com.aiearbudmemory.settings.ProviderConfigError
 import com.aiearbudmemory.settings.ProviderSettings
 import com.aiearbudmemory.settings.ExternalExportSettings
@@ -136,6 +138,7 @@ data class MainUiState(
     val voiceCorrectionInput: String = "",
     val clearLocalDataArmed: Boolean = false,
     val licenseState: LicenseState = LicenseState(),
+    val appBuildInfo: AppBuildInfo = AppBuildInfoProvider.current(),
     val licenseActivationInput: String = "",
     val licenseLimitNotice: LicenseLimitNotice? = null,
     val diagnosticsExportResult: String? = null,
@@ -2974,6 +2977,7 @@ class MainViewModel(
             appendLine("AiEarbudMemory diagnostics export")
             appendLine("generated_at=${System.currentTimeMillis()}")
             appendLine("license=${licenseState.displayName()}")
+            appendLine("build=${appBuildInfo.displayLabel()} debuggable=${appBuildInfo.isDebuggable} release_signing=${appBuildInfo.releaseSigningConfigured}")
             appendLine("mock_mode=$mockMode")
             appendLine("status=${status.redactedForExport()}")
             appendCrashSummary(this@toDiagnosticsExport)
@@ -3045,6 +3049,7 @@ class MainViewModel(
             appendLine()
             appendLine("[current_route]")
             appendLine("license=${licenseState.displayName()}")
+            appendLine("build=${appBuildInfo.displayLabel()} debuggable=${appBuildInfo.isDebuggable} release_signing=${appBuildInfo.releaseSigningConfigured}")
             appendLine("mock_mode=$mockMode")
             appendLine("active_tab=$selectedTab")
             appendLine("active_domain=${domains.firstOrNull { it.id == activeDomainId }?.name.orEmpty().redactedForExport()} ($activeDomainId)")

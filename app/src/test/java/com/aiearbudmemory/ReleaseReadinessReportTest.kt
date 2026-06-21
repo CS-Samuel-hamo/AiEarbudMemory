@@ -9,6 +9,7 @@ import com.aiearbudmemory.data.TurnEntity
 import com.aiearbudmemory.license.LicenseActivationSource
 import com.aiearbudmemory.license.LicenseState
 import com.aiearbudmemory.license.LicenseTier
+import com.aiearbudmemory.release.AppBuildInfo
 import com.aiearbudmemory.settings.ProviderSettings
 import com.aiearbudmemory.ui.MainUiState
 import com.aiearbudmemory.ui.ReleaseReadinessStatus
@@ -85,7 +86,51 @@ class ReleaseReadinessReportTest {
         assertTrue(paymentItem.detail.contains("生产级授权来源"))
         assertEquals(
             ReleaseReadinessStatus.Block,
-            report.items.first { it.title == "发布签名与商店合规" }.status
+            report.items.first { it.title == "发布包与签名" }.status
+        )
+    }
+
+    @Test
+    fun unsignedReleaseBuildBlocksReleasePackageReadiness() {
+        val report = completeLoopState(
+            appBuildInfo = releaseBuildInfo(signed = false)
+        ).releaseReadinessReport()
+
+        val packageItem = report.items.first { it.title == "发布包与签名" }
+        assertFalse(report.commercialReady)
+        assertEquals(ReleaseReadinessStatus.Block, packageItem.status)
+        assertTrue(packageItem.detail.contains("未检测到 release 签名配置"))
+    }
+
+    @Test
+    fun signedReleaseCandidateClearsPackageItemButStillNeedsComplianceAndMonitoring() {
+        val report = completeLoopState(
+            licenseState = LicenseState(
+                tier = LicenseTier.Pro,
+                activatedAt = 1234L,
+                activationFingerprint = "fingerprint",
+                activationLabel = "Store purchase",
+                activationSource = LicenseActivationSource.ProductionPurchase
+            ),
+            appBuildInfo = releaseBuildInfo(signed = true)
+        ).releaseReadinessReport()
+
+        assertFalse(report.commercialReady)
+        assertEquals(
+            ReleaseReadinessStatus.Pass,
+            report.items.first { it.title == "生产支付/授权" }.status
+        )
+        assertEquals(
+            ReleaseReadinessStatus.Pass,
+            report.items.first { it.title == "发布包与签名" }.status
+        )
+        assertEquals(
+            ReleaseReadinessStatus.Block,
+            report.items.first { it.title == "商店合规与法务" }.status
+        )
+        assertEquals(
+            ReleaseReadinessStatus.Block,
+            report.items.first { it.title == "崩溃率监控" }.status
         )
     }
 
@@ -140,7 +185,8 @@ class ReleaseReadinessReportTest {
         providerSettings: ProviderSettings = ProviderSettings(),
         mockMode: Boolean = providerSettings.mockMode,
         includeVoiceInterrupt: Boolean = true,
-        licenseState: LicenseState = LicenseState()
+        licenseState: LicenseState = LicenseState(),
+        appBuildInfo: AppBuildInfo = debugBuildInfo()
     ) = MainUiState(
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
@@ -156,7 +202,26 @@ class ReleaseReadinessReportTest {
         providerSettings = providerSettings,
         mockMode = mockMode,
         providerConfigErrors = providerSettings.validationErrors(),
-        licenseState = licenseState
+        licenseState = licenseState,
+        appBuildInfo = appBuildInfo
+    )
+
+    private fun debugBuildInfo() = AppBuildInfo(
+        buildType = "debug",
+        buildChannel = "debug",
+        versionName = "0.1.0-test",
+        versionCode = 1,
+        isDebuggable = true,
+        releaseSigningConfigured = false
+    )
+
+    private fun releaseBuildInfo(signed: Boolean) = AppBuildInfo(
+        buildType = "release",
+        buildChannel = "release",
+        versionName = "0.1.0-test",
+        versionCode = 1,
+        isDebuggable = false,
+        releaseSigningConfigured = signed
     )
 
     private fun domain() = DomainEntity(

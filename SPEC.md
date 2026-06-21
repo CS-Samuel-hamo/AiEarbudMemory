@@ -453,6 +453,7 @@ Required coverage:
 - Web Search self-test distinguishes Mock mode from real provider success/failure, reports source/cross-check status, and redacts secrets in reports.
 - Release readiness report distinguishes Beta blockers from commercial-release blockers.
 - License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
+- Build readiness distinguishes debug, unsigned release, and signed release candidate builds. Debug APKs and unsigned release builds must remain blocked for formal commercial release.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
 - Local crash reporter stores recent uncaught exceptions on device, supports user-initiated export, and redacts common API key/token patterns.
 - Commercial-validation signals are stored as local beta events and exported only through user-initiated reports.
@@ -480,6 +481,16 @@ $env:JAVA_HOME='D:\androidstudio\jbr'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" testDebugUnitTest --no-daemon --max-workers=1
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" assembleDebug --no-daemon --max-workers=1
+```
+
+Signed release candidates must be built only with local environment variables or Gradle properties, never committed secrets:
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
+$env:AEM_RELEASE_STORE_PASSWORD='store-password'
+$env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
+$env:AEM_RELEASE_KEY_PASSWORD='key-password'
+.\gradlew.bat assembleRelease --no-daemon --max-workers=1
 ```
 
 Debug APK:

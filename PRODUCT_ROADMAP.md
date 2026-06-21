@@ -160,6 +160,7 @@ Deliverables:
 - Provider configuration success validation. Status: LLM and Web Search self-tests implemented in Settings; each saves the draft route, tests the same provider path used by conversations, records beta events, and includes the result in diagnostics/problem reports.
 - Local error/problem report export. Status: redacted manual diagnostics plus beta problem report implemented; reports include release readiness, first-loop completion, provider, audio, RAG, crash summary, and Beta event state. Local uncaught-exception capture and manual crash export are implemented; production crash-free analytics are not implemented.
 - Beta readiness checklist/status panel. Status: implemented in Settings; it separates tester-ready flows from commercial-release blockers, shows provider self-test status, gives the next provider/setup action, links directly to the beta problem-report export, includes a structured release hardening checklist for Beta vs commercial release, and includes a real-phone Beta script with one-tap step actions plus pass/fail markers.
+- Release build/signing gate. Status: Gradle can read release signing values from `AEM_RELEASE_*` environment variables or Gradle properties; the app exposes build channel/signing readiness, and commercial readiness blocks debug or unsigned release builds.
 - Local beta metrics and funnel events. Status: implemented with a Room `beta_events` table, Settings metrics panel, diagnostics/problem-report summaries, real-phone script pass/fail markers, commercial-validation signals, and local JSON export; no external analytics service is used.
 - Commercial-use TTS replacement. Status: Android system TTS is now the default commercial beta route; Piper Xiao Ya remains available only as an explicitly labeled prototype route and must still be replaced/licensed if shipped.
 
@@ -169,7 +170,7 @@ Exit criteria:
 - Pro unlocks local limits.
 - No account is required for Pro local use.
 - No bundled unlimited model-cost promise.
-- Settings clearly marks the build as beta-testable but not commercial-release-ready while production payment/licensing, legal review, release signing, and remaining store-hardening work remain; Piper prototype TTS is no longer in the default route, and API keys are no longer stored as ordinary DataStore plaintext.
+- Settings clearly marks the build as beta-testable but not commercial-release-ready while production payment/licensing, legal review, signed release packaging, and remaining store-hardening work remain; Piper prototype TTS is no longer in the default route, and API keys are no longer stored as ordinary DataStore plaintext.
 - Beta reports show where the local loop stalls: first output, summary, memory confirmation, artifact export, continue-last, or voice capture.
 - Home and problem reports show whether the Free trial loop has fully completed before asking for Pro conversion feedback.
 

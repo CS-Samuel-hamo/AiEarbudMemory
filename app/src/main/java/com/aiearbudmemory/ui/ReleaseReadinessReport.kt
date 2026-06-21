@@ -30,6 +30,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
     val providerReadyForBeta = providerSettings.mockMode || providerGuide.readyForRealProviderTest
     val prototypeTts = providerSettings.usesPrototypePiperTts()
     val commercialLicenseReady = licenseState.isCommercialReleaseLicense
+    val signedReleaseCandidate = appBuildInfo.isSignedReleaseCandidate
 
     val items = listOf(
         ReleaseReadinessItem(
@@ -121,9 +122,27 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
             blocksCommercial = true
         ),
         ReleaseReadinessItem(
-            title = "发布签名与商店合规",
+            title = "发布包与签名",
+            status = if (signedReleaseCandidate) {
+                ReleaseReadinessStatus.Pass
+            } else {
+                ReleaseReadinessStatus.Block
+            },
+            detail = when {
+                signedReleaseCandidate ->
+                    "当前构建为 ${appBuildInfo.displayLabel()}，release 包已检测到签名配置。仍需完成商店合规、法务和生产监控。"
+                appBuildInfo.isReleaseBuild ->
+                    "当前构建为 ${appBuildInfo.displayLabel()}，但未检测到 release 签名配置；正式发布需要签名 keystore 和版本策略。"
+                else ->
+                    "当前构建为 ${appBuildInfo.displayLabel()}，属于 debug/beta 测试包；正式发布需要 release 构建、签名 keystore 和版本策略。"
+            },
+            blocksBeta = false,
+            blocksCommercial = true
+        ),
+        ReleaseReadinessItem(
+            title = "商店合规与法务",
             status = ReleaseReadinessStatus.Block,
-            detail = "当前是 debug APK；正式发布仍需 release 签名、版本策略、隐私合规文本和应用商店材料。",
+            detail = "正式上架前仍需完成隐私政策、权限说明、应用商店素材、第三方模型/TTS 授权和销售条款审查。",
             blocksBeta = false,
             blocksCommercial = true
         ),

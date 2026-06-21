@@ -6,6 +6,25 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
+val releaseStoreFile = providers.gradleProperty("AEM_RELEASE_STORE_FILE")
+    .orElse(providers.environmentVariable("AEM_RELEASE_STORE_FILE"))
+    .orNull
+val releaseStorePassword = providers.gradleProperty("AEM_RELEASE_STORE_PASSWORD")
+    .orElse(providers.environmentVariable("AEM_RELEASE_STORE_PASSWORD"))
+    .orNull
+val releaseKeyAlias = providers.gradleProperty("AEM_RELEASE_KEY_ALIAS")
+    .orElse(providers.environmentVariable("AEM_RELEASE_KEY_ALIAS"))
+    .orNull
+val releaseKeyPassword = providers.gradleProperty("AEM_RELEASE_KEY_PASSWORD")
+    .orElse(providers.environmentVariable("AEM_RELEASE_KEY_PASSWORD"))
+    .orNull
+val releaseSigningConfigured = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.aiearbudmemory"
     compileSdk = 36
@@ -27,6 +46,32 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            buildConfigField("String", "BUILD_CHANNEL", "\"debug\"")
+            buildConfigField("Boolean", "RELEASE_SIGNING_CONFIGURED", "false")
+        }
+        release {
+            isMinifyEnabled = false
+            buildConfigField("String", "BUILD_CHANNEL", "\"release\"")
+            buildConfigField("Boolean", "RELEASE_SIGNING_CONFIGURED", releaseSigningConfigured.toString())
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     composeOptions {

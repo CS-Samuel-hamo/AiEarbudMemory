@@ -199,6 +199,18 @@ Debug APK:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Release candidate signing:
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
+$env:AEM_RELEASE_STORE_PASSWORD='store-password'
+$env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
+$env:AEM_RELEASE_KEY_PASSWORD='key-password'
+.\gradlew.bat assembleRelease --no-daemon --max-workers=1
+```
+
+Do not commit release keystores or passwords. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.
+
 Install:
 
 ```powershell
