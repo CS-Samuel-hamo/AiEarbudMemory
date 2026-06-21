@@ -509,16 +509,24 @@ Unsigned pipeline validation must be explicit:
 .\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
+Dirty worktree release builds are refused by default. Internal validation from dirty source must pass `-AllowDirty`, and resulting handoff packages must pass `-AllowDirtySource`.
+
 Beta distribution handoff must also be explicit and must include a manifest and tester script:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
 ```
 
-Default tester handoff requires a signed release build, configured license public key, and `tests_run=True`. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
+Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
+```
+
+Dirty-source or commit-mismatch handoff packages require explicit internal-validation acknowledgement:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowDirtySource -TesterCohort "internal-source-smoke"
 ```
 
 Unsigned handoff packages are allowed only for internal pipeline validation:

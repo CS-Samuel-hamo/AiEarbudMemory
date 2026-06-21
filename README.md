@@ -233,13 +233,15 @@ For pipeline validation on a machine without signing material:
 .\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
+For local script validation from a dirty worktree, add `-AllowDirty` and keep it internal.
+
 Beta tester handoff:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
 ```
 
-The default handoff requires a signed build, configured license public key, and `tests_run=True`.
+The default handoff requires a signed build, configured license public key, `tests_run=True`, a clean release build source, and a current git commit that matches the release-candidate report.
 
 For internal unsigned pipeline validation only:
 
@@ -251,6 +253,12 @@ For signed internal validation after `-SkipTests`, use:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
+```
+
+For signed internal validation from dirty source or a commit mismatch, use:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowDirtySource -TesterCohort "internal-source-smoke"
 ```
 
 Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.

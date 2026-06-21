@@ -40,7 +40,15 @@ The script runs:
 - release APK discovery
 - `BuildConfig` checks for `RELEASE_SIGNING_CONFIGURED=true`
 - `BuildConfig` checks for a non-empty license public key
+- clean git worktree and build commit reporting
 - a report at `app/build/outputs/release_candidate/release_candidate_report.txt`
+
+By default, signed release candidates refuse a dirty git worktree. For internal
+smoke validation only:
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowDirty -SkipTests
+```
 
 ## Unsigned Pipeline Validation
 
@@ -60,6 +68,12 @@ the Gradle release path and produce a local report.
 .\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
+If you are validating script changes from a dirty worktree, make that explicit:
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowUnsigned -AllowDirty -SkipTests
+```
+
 ## Beta Distribution Handoff
 
 After a release candidate build, create a tester handoff package:
@@ -69,13 +83,16 @@ After a release candidate build, create a tester handoff package:
 ```
 
 The default handoff path requires a signed build, configured license public key,
-and `tests_run=True` in the release-candidate report. If you built with
-`-SkipTests`, the handoff script refuses to package it for testers.
+`tests_run=True`, a clean release build source, a clean current worktree, and a
+current git commit that matches the release-candidate report. If you built with
+`-SkipTests`, `-AllowDirty`, or changed commits after building, the handoff
+script refuses to package it for testers.
 
 The handoff script writes:
 
 - `distribution_manifest.txt` with APK path, SHA256, size, git commit, signing
-  state, license public-key state, test state, and release report path
+  state, license public-key state, test state, source cleanliness, and release
+  report path
 - `tester_handout.md` with the real-phone validation flow testers should run
 
 Unsigned builds are rejected by default. For internal pipeline validation only:
@@ -89,6 +106,13 @@ explicit:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
+```
+
+For signed internal validation from dirty source or a commit mismatch, make that
+risk explicit:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowDirtySource -TesterCohort "internal-source-smoke"
 ```
 
 Use `-CopyApk` only when you intentionally want the APK copied into the

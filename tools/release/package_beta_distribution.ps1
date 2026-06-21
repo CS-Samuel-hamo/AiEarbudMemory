@@ -5,6 +5,7 @@ param(
     [string]$Notes = "",
     [switch]$AllowUnsigned,
     [switch]$AllowUntested,
+    [switch]$AllowDirtySource,
     [switch]$CopyApk
 )
 
@@ -45,6 +46,27 @@ function Report-Bool($Values, $Name) {
     return $Values.ContainsKey($Name) -and $Values[$Name].Equals("true", [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+function Git-Commit {
+    try {
+        $commit = (& git rev-parse --short HEAD 2>$null).Trim()
+        if ([string]::IsNullOrWhiteSpace($commit)) {
+            return "unknown"
+        }
+        return $commit
+    } catch {
+        return "unknown"
+    }
+}
+
+function Git-Dirty {
+    try {
+        $status = (& git status --short 2>$null)
+        return -not [string]::IsNullOrWhiteSpace(($status -join "").Trim())
+    } catch {
+        return $true
+    }
+}
+
 $repoRoot = Resolve-RepoRoot
 Set-Location $repoRoot
 
@@ -73,6 +95,10 @@ $apkLooksUnsigned = $apk.Name -match "unsigned"
 $signingConfigured = Report-Bool $report "release_signing_configured"
 $licenseKeyConfigured = Report-Bool $report "license_public_key_configured"
 $testsRun = Report-Bool $report "tests_run"
+$reportGitDirty = Report-Bool $report "git_dirty"
+$reportGitCommit = if ($report.ContainsKey("git_commit")) { $report["git_commit"] } else { "unknown" }
+$currentGitCommit = Git-Commit
+$currentGitDirty = Git-Dirty
 $isUnsigned = $reportAllowsUnsigned -or $apkLooksUnsigned -or (-not $signingConfigured)
 
 if ($isUnsigned -and -not $AllowUnsigned) {
@@ -87,22 +113,27 @@ if (-not $isUnsigned -and -not $testsRun -and -not $AllowUntested) {
     throw "Refusing to create a beta distribution package from a signed build that skipped tests. Rebuild without -SkipTests, or pass -AllowUntested only for internal validation."
 }
 
+if (-not $isUnsigned -and $reportGitDirty -and -not $AllowDirtySource) {
+    throw "Refusing to create a beta distribution package from a release build made with a dirty git worktree. Rebuild from clean git, or pass -AllowDirtySource only for internal validation."
+}
+
+if (-not $isUnsigned -and $currentGitDirty -and -not $AllowDirtySource) {
+    throw "Refusing to create a beta distribution package while the current git worktree is dirty. Commit or stash changes, or pass -AllowDirtySource only for internal validation."
+}
+
+if (-not $isUnsigned -and $reportGitCommit -ne "unknown" -and $currentGitCommit -ne "unknown" -and $reportGitCommit -ne $currentGitCommit -and -not $AllowDirtySource) {
+    throw "Refusing to create a beta distribution package because current git commit ($currentGitCommit) differs from release build commit ($reportGitCommit). Rebuild the release candidate, or pass -AllowDirtySource only for internal validation."
+}
+
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $outputDir = Join-Path $repoRoot "app\build\outputs\beta_distribution\$timestamp"
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 
 $hash = Get-FileHash -Path $apk.FullName -Algorithm SHA256
-$gitCommit = try {
-    (& git rev-parse --short HEAD 2>$null).Trim()
-} catch {
-    "unknown"
-}
-if ([string]::IsNullOrWhiteSpace($gitCommit)) {
-    $gitCommit = "unknown"
-}
-
 $classification = if ($isUnsigned) {
     "UNSIGNED_PIPELINE_VALIDATION_ONLY"
+} elseif ($reportGitDirty -or $currentGitDirty -or ($reportGitCommit -ne "unknown" -and $currentGitCommit -ne "unknown" -and $reportGitCommit -ne $currentGitCommit)) {
+    "SIGNED_SOURCE_UNVERIFIED_VALIDATION_ONLY"
 } elseif (-not $testsRun) {
     "SIGNED_UNTESTED_VALIDATION_ONLY"
 } else {
@@ -122,7 +153,10 @@ $manifest = @(
     "generated_at=$(Get-Date -Format o)",
     "classification=$classification",
     "tester_cohort=$TesterCohort",
-    "git_commit=$gitCommit",
+    "git_commit=$currentGitCommit",
+    "git_dirty=$currentGitDirty",
+    "release_git_commit=$reportGitCommit",
+    "release_git_dirty=$reportGitDirty",
     "apk=$($apk.FullName)",
     "apk_copied_to=$copiedApkPath",
     "apk_bytes=$($apk.Length)",
@@ -133,6 +167,7 @@ $manifest = @(
     "tests_run=$testsRun",
     "allow_unsigned_flag=$AllowUnsigned",
     "allow_untested_flag=$AllowUntested",
+    "allow_dirty_source_flag=$AllowDirtySource",
     "notes=$Notes"
 ) -join [Environment]::NewLine
 Set-Content -Path $manifestPath -Value $manifest -Encoding UTF8
@@ -149,6 +184,8 @@ $handout = @(
     "- SHA256: $($hash.Hash)",
     "- Size: $($apk.Length) bytes",
     "- Tests run: $testsRun",
+    "- Release commit: $reportGitCommit",
+    "- Current commit: $currentGitCommit",
     "",
     "Tester flow:",
     "",
@@ -167,6 +204,7 @@ $handout = @(
     "",
     "- Do not treat unsigned validation builds as commercial release candidates.",
     "- Do not send signed-but-untested validation builds to external testers.",
+    "- Do not send dirty-source or commit-mismatched validation builds to external testers.",
     "- Do not send API keys, license private keys, or payment data in tester feedback.",
     "- Search results and external provider responses should not be saved as long-term memory unless the tester explicitly confirms the memory preview.",
     "",

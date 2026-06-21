@@ -6,6 +6,7 @@ param(
     [string]$LicensePublicKeyBase64 = $env:AEM_LICENSE_PUBLIC_KEY_BASE64,
     [string]$LicensePublicKeyFile,
     [switch]$AllowUnsigned,
+    [switch]$AllowDirty,
     [switch]$SkipTests
 )
 
@@ -32,8 +33,35 @@ function Invoke-Step($Description, [scriptblock]$Block) {
     }
 }
 
+function Git-Commit {
+    try {
+        $commit = (& git rev-parse --short HEAD 2>$null).Trim()
+        if ([string]::IsNullOrWhiteSpace($commit)) {
+            return "unknown"
+        }
+        return $commit
+    } catch {
+        return "unknown"
+    }
+}
+
+function Git-Dirty {
+    try {
+        $status = (& git status --short 2>$null)
+        return -not [string]::IsNullOrWhiteSpace(($status -join "").Trim())
+    } catch {
+        return $true
+    }
+}
+
 $repoRoot = Resolve-RepoRoot
 Set-Location $repoRoot
+
+$gitCommit = Git-Commit
+$gitDirty = Git-Dirty
+if ($gitDirty -and -not $AllowDirty) {
+    throw "Refusing to build a release candidate from a dirty git worktree. Commit or stash changes, or pass -AllowDirty only for internal validation."
+}
 
 if ($LicensePublicKeyFile) {
     $LicensePublicKeyBase64 = (Get-Content -Path $LicensePublicKeyFile -Raw).Trim()
@@ -50,6 +78,9 @@ if (-not $AllowUnsigned) {
     }
 } else {
     Write-Warning "AllowUnsigned is set. This build is for pipeline validation only and must not be treated as a commercial release candidate."
+}
+if ($AllowDirty) {
+    Write-Warning "AllowDirty is set. This build is for internal validation only and should not be sent to external testers."
 }
 
 $env:AEM_RELEASE_STORE_FILE = $StoreFile
@@ -124,6 +155,9 @@ $reportPath = Join-Path $reportDir "release_candidate_report.txt"
 $report = @(
     "AiEarbudMemory release candidate report",
     "generated_at=$(Get-Date -Format o)",
+    "git_commit=$gitCommit",
+    "git_dirty=$gitDirty",
+    "allow_dirty=$AllowDirty",
     "allow_unsigned=$AllowUnsigned",
     "apk=$($selectedApk.FullName)",
     "apk_bytes=$($selectedApk.Length)",
