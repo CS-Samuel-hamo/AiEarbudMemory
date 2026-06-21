@@ -149,6 +149,12 @@ Current local beta licensing:
 - The current local code path is a product-validation scaffold, not a final anti-tamper licensing system.
 - Formal release can replace `LicenseRepository` with app-store purchase, signed license files, or server validation without changing the core local learning workflow.
 
+Offline license tooling:
+
+- `tools/license/LicenseTool.java` generates P-256 signing keys, issues signed Pro license tokens, and verifies tokens with the public key.
+- `tools/license/test_license_tool.ps1` compiles the tool in a temp directory and runs a generate/issue/verify self-test.
+- Generated private keys and license tokens are ignored by git; keep production key material outside this workspace.
+
 ## Provider Settings
 
 Settings supports:
@@ -193,6 +199,7 @@ Windows validation commands used for this workspace:
 $env:JAVA_HOME='D:\androidstudio\jbr'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" testDebugUnitTest --no-daemon --max-workers=1
+.\tools\license\test_license_tool.ps1
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" assembleDebug --no-daemon --max-workers=1
 ```
 

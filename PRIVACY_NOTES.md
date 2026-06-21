@@ -242,6 +242,7 @@ Free/Pro:
 - no subscription required to access local data
 - signed license tokens should contain only license metadata such as license id, subject label, tier, product, issue/effective/expiry times; avoid direct personal contact or payment data
 - signed license private keys must never be stored in the app, diagnostics, exports, or repository
+- the offline license tool should use non-sensitive subject labels such as internal customer ids rather than phone numbers, email addresses, or payment references
 
 Store compliance:
 

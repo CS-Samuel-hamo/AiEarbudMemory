@@ -13,4 +13,9 @@ recovered/
 _recovery/
 *.apk
 hs_err_pid*.log
+tools/license/generated/
+tools/license/*.pem
+tools/license/*.key
+tools/license/*.license
+tools/license/*.token
 

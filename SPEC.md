@@ -454,6 +454,7 @@ Required coverage:
 - Release readiness report distinguishes Beta blockers from commercial-release blockers.
 - License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
 - Signed license activation verifies an offline `AEM-LICENSE-v1.<payload>.<signature>` token with the configured public key, never stores raw tokens, and records `SignedLicense` only after signature, product, tier, license id, and validity-window checks pass.
+- Offline license tooling must generate P-256 keypairs, issue signed Pro tokens, verify tokens with the public key, and keep generated private keys/tokens out of git.
 - Build readiness distinguishes debug, unsigned release, and signed release candidate builds. Debug APKs and unsigned release builds must remain blocked for formal commercial release.
 - Store compliance readiness is a structured release gate covering privacy disclosure, data export/delete, key storage, permission declarations, Provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
@@ -482,6 +483,7 @@ Windows workspace commands:
 $env:JAVA_HOME='D:\androidstudio\jbr'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" testDebugUnitTest --no-daemon --max-workers=1
+.\tools\license\test_license_tool.ps1
 .\gradlew.bat "-Dorg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -Xss512k -Xshare:off -Dfile.encoding=GBK" "-Dfile.encoding=GBK" "-Dkotlin.compiler.execution.strategy=in-process" assembleDebug --no-daemon --max-workers=1
 ```
 
