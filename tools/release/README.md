@@ -44,6 +44,39 @@ The script verifies the token with the matching public key before writing the
 handoff as complete. Existing license files are not overwritten unless `-Force`
 is passed.
 
+## Record Beta Distribution In A Ledger
+
+Keep the ledger outside the repository. Use non-sensitive tester labels only.
+
+```powershell
+.\tools\release\update_beta_release_ledger.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001" `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt" `
+  -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt" `
+  -Notes "first external tester"
+```
+
+The ledger appends:
+
+- `beta_release_ledger.csv`
+- `beta_release_ledger.md`
+
+It records APK SHA256, cohort, classification, release/handoff commits, test
+state, license id, license subject label, and license token SHA256. It never
+stores raw license tokens, private keys, API keys, emails, phone numbers, or
+payment identifiers.
+
+Withdraw a distribution by appending a withdrawal event:
+
+```powershell
+.\tools\release\update_beta_release_ledger.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -Action Withdraw `
+  -TesterLabel "beta-001" `
+  -Reason "build withdrawn after S1 voice-session regression"
+```
+
 ```powershell
 $env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'

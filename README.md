@@ -248,6 +248,16 @@ Beta Pro license handoff:
 .\tools\release\issue_beta_license.ps1 -SecretsDir "D:\secure\aiearbudmemory-release" -Subject "beta-001" -ValidDays 365
 ```
 
+Beta release ledger:
+
+```powershell
+.\tools\release\update_beta_release_ledger.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001" `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt" `
+  -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt"
+```
+
 The default handoff requires a signed build, configured license public key, `tests_run=True`, a clean release build source, and a current git commit that matches the release-candidate report.
 
 For internal unsigned pipeline validation only:

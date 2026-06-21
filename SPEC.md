@@ -523,6 +523,16 @@ Beta Pro license handoff must use non-sensitive tester labels and repository-ext
 .\tools\release\issue_beta_license.ps1 -SecretsDir "D:\secure\aiearbudmemory-release" -Subject "beta-001" -ValidDays 365
 ```
 
+Beta distributions and withdrawals must be recorded in a repository-external non-sensitive ledger:
+
+```powershell
+.\tools\release\update_beta_release_ledger.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001" `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt" `
+  -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt"
+```
+
 Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
 
 ```powershell
