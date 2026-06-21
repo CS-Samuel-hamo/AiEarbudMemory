@@ -252,6 +252,17 @@ the installer records its size and SHA256 and validates the expected
 AiEarbudMemory backup arrays when the evidence file is JSON. Use
 `-AllowDataLossUninstall` only if deleting the old app data is acceptable.
 
+After exporting JSON from the old app, try collecting the latest backup evidence
+from the old debuggable install with:
+
+```powershell
+.\tools\android\collect_backup_evidence.ps1
+```
+
+The helper is read-only: it uses ADB `run-as` to copy the latest
+`files/exports/aiearbudmemory-export-*.json` file and writes a local collection
+report under `app\build\outputs\backup_evidence\<timestamp>`.
+
 ## Store Review Pack
 
 Generate a human-review package for store listing, data safety, permissions,

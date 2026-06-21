@@ -351,4 +351,11 @@ the installer records its size and SHA256 and validates the expected
 AiEarbudMemory backup arrays when the evidence file is JSON. Use
 `-AllowDataLossUninstall` only if deleting old app-local data is acceptable.
 
+If the old app can still open, tap `资料库 -> JSON 备份` or
+`设置 -> 隐私与导出 -> 导出本地数据`, then collect the latest JSON evidence with:
+
+```powershell
+.\tools\android\collect_backup_evidence.ps1
+```
+
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.

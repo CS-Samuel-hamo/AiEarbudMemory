@@ -621,3 +621,15 @@ migration while an old package is present must require a non-empty
 passed. The installer must record backup evidence path, bytes, and SHA256; if
 the evidence file is JSON, it must validate the expected AiEarbudMemory local
 backup arrays before accepting it.
+
+Backup evidence collection:
+
+```powershell
+.\tools\android\collect_backup_evidence.ps1
+```
+
+The collection helper must use ADB `run-as` only for read-only access to the old
+debuggable app's `files/exports/aiearbudmemory-export-*.json` files. It must
+not install, uninstall, delete, or mutate phone data. If `run-as` is unavailable
+or no JSON export exists, it must write a report and instruct the tester to
+export/copy the JSON manually.
