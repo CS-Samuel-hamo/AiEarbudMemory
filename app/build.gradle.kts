@@ -18,6 +18,9 @@ val releaseKeyAlias = providers.gradleProperty("AEM_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = providers.gradleProperty("AEM_RELEASE_KEY_PASSWORD")
     .orElse(providers.environmentVariable("AEM_RELEASE_KEY_PASSWORD"))
     .orNull
+val licensePublicKeyBase64 = providers.gradleProperty("AEM_LICENSE_PUBLIC_KEY_BASE64")
+    .orElse(providers.environmentVariable("AEM_LICENSE_PUBLIC_KEY_BASE64"))
+    .orNull
 val releaseSigningConfigured = listOf(
     releaseStoreFile,
     releaseStorePassword,
@@ -63,11 +66,13 @@ android {
         debug {
             buildConfigField("String", "BUILD_CHANNEL", "\"debug\"")
             buildConfigField("Boolean", "RELEASE_SIGNING_CONFIGURED", "false")
+            buildConfigField("String", "LICENSE_PUBLIC_KEY_BASE64", "\"${licensePublicKeyBase64.orEmpty()}\"")
         }
         release {
             isMinifyEnabled = false
             buildConfigField("String", "BUILD_CHANNEL", "\"release\"")
             buildConfigField("Boolean", "RELEASE_SIGNING_CONFIGURED", releaseSigningConfigured.toString())
+            buildConfigField("String", "LICENSE_PUBLIC_KEY_BASE64", "\"${licensePublicKeyBase64.orEmpty()}\"")
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }

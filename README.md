@@ -143,6 +143,8 @@ Current local beta licensing:
 - Free is the default.
 - Pro can be activated locally for beta testing with a development activation code.
 - The current local code path records its activation source as `LocalBetaCode`; it unlocks local Pro limits for beta validation but does not satisfy formal commercial-release readiness.
+- Pro can also be activated with an offline signed license token when the app is built with `AEM_LICENSE_PUBLIC_KEY_BASE64`; signed licenses record `SignedLicense` and can satisfy the production authorization readiness gate.
+- Signed license private keys must stay outside the app and repository.
 - Formal commercial readiness requires a production source such as app-store purchase validation, a signed license, or server-side license validation.
 - The current local code path is a product-validation scaffold, not a final anti-tamper licensing system.
 - Formal release can replace `LicenseRepository` with app-store purchase, signed license files, or server validation without changing the core local learning workflow.
@@ -207,10 +209,11 @@ $env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'
+$env:AEM_LICENSE_PUBLIC_KEY_BASE64='base64-x509-ec-public-key'
 .\gradlew.bat assembleRelease --no-daemon --max-workers=1
 ```
 
-Do not commit release keystores or passwords. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.
+Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.
 
 Install:
 

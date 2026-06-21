@@ -5,6 +5,7 @@ import com.aiearbudmemory.license.LicenseActivationSource
 import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.license.LicenseRepository
 import com.aiearbudmemory.license.LicenseTier
+import com.aiearbudmemory.license.SignedLicenseVerifier
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -73,6 +74,37 @@ class LicenseRepositoryTest {
         assertEquals(LicenseActivationSource.None, reset.activationSource)
         assertEquals(LicenseTier.Free, repository.snapshot().tier)
         assertEquals(LicenseActivationSource.None, repository.snapshot().activationSource)
+    }
+
+    @Test
+    fun activatesSignedLicenseAsCommercialReleaseLicense() = runTest {
+        val key = signedLicenseKeyMaterial()
+        val token = signedLicenseToken(
+            privateKey = key.privateKey,
+            payload = proLicensePayload(
+                licenseId = "signed-license-001",
+                subject = "early-buyer@example.com",
+                expiresAt = 9_999_999L
+            )
+        )
+        val repository = LicenseRepository(
+            dataStore = newStore("signed.preferences_pb", backgroundScope),
+            clock = { 2_000L },
+            signedLicenseVerifier = SignedLicenseVerifier(key.publicKeyBase64)
+        )
+
+        val result = repository.activate(token)
+        val saved = repository.snapshot()
+
+        assertTrue(result.success)
+        assertEquals(LicenseTier.Pro, saved.tier)
+        assertTrue(saved.isPro)
+        assertTrue(saved.isCommercialReleaseLicense)
+        assertEquals(LicenseActivationSource.SignedLicense, saved.activationSource)
+        assertEquals("early-buyer@example.com", saved.activationLabel)
+        assertEquals(2_000L, saved.activatedAt)
+        assertTrue(saved.activationFingerprint.isNotBlank())
+        assertFalse(saved.activationFingerprint.contains("signed-license-001"))
     }
 
     @Test

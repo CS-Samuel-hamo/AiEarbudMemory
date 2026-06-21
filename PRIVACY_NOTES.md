@@ -240,6 +240,8 @@ Free/Pro:
 - local-first core experience
 - no account required for local use
 - no subscription required to access local data
+- signed license tokens should contain only license metadata such as license id, subject label, tier, product, issue/effective/expiry times; avoid direct personal contact or payment data
+- signed license private keys must never be stored in the app, diagnostics, exports, or repository
 
 Store compliance:
 

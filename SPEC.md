@@ -453,6 +453,7 @@ Required coverage:
 - Web Search self-test distinguishes Mock mode from real provider success/failure, reports source/cross-check status, and redacts secrets in reports.
 - Release readiness report distinguishes Beta blockers from commercial-release blockers.
 - License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
+- Signed license activation verifies an offline `AEM-LICENSE-v1.<payload>.<signature>` token with the configured public key, never stores raw tokens, and records `SignedLicense` only after signature, product, tier, license id, and validity-window checks pass.
 - Build readiness distinguishes debug, unsigned release, and signed release candidate builds. Debug APKs and unsigned release builds must remain blocked for formal commercial release.
 - Store compliance readiness is a structured release gate covering privacy disclosure, data export/delete, key storage, permission declarations, Provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
@@ -491,6 +492,7 @@ $env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'
+$env:AEM_LICENSE_PUBLIC_KEY_BASE64='base64-x509-ec-public-key'
 .\gradlew.bat assembleRelease --no-daemon --max-workers=1
 ```
 

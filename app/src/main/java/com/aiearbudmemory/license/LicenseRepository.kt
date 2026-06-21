@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.aiearbudmemory.BuildConfig
 import java.security.MessageDigest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -75,15 +76,21 @@ object LicensePolicy {
 class LicenseRepository {
     private val dataStore: DataStore<Preferences>
     private val clock: () -> Long
+    private val signedLicenseVerifier: SignedLicenseVerifier
 
-    constructor(context: Context) : this(context.licenseDataStore)
+    constructor(context: Context) : this(
+        dataStore = context.licenseDataStore,
+        signedLicenseVerifier = SignedLicenseVerifier(BuildConfig.LICENSE_PUBLIC_KEY_BASE64)
+    )
 
     internal constructor(
         dataStore: DataStore<Preferences>,
-        clock: () -> Long = { System.currentTimeMillis() }
+        clock: () -> Long = { System.currentTimeMillis() },
+        signedLicenseVerifier: SignedLicenseVerifier = SignedLicenseVerifier(BuildConfig.LICENSE_PUBLIC_KEY_BASE64)
     ) {
         this.dataStore = dataStore
         this.clock = clock
+        this.signedLicenseVerifier = signedLicenseVerifier
     }
 
     private val tierKey = stringPreferencesKey("license_tier")
@@ -102,10 +109,28 @@ class LicenseRepository {
         val normalized = code.trim().uppercase()
         val current = snapshot()
         if (!isValidBetaProCode(normalized)) {
+            val now = clock()
+            val signed = signedLicenseVerifier.verify(code, now = now)
+            if (!signed.success || signed.payload == null) {
+                return LicenseActivationResult(
+                    success = false,
+                    message = "授权无效。${signed.error.ifBlank { "当前仍为 Free 体验版。" }}",
+                    state = current
+                )
+            }
+            val payload = signed.payload
+            val activated = LicenseState(
+                tier = LicenseTier.Pro,
+                activatedAt = now,
+                activationFingerprint = payload.licenseId.sha256().take(16),
+                activationLabel = payload.displayLabel(),
+                activationSource = LicenseActivationSource.SignedLicense
+            )
+            persist(activated)
             return LicenseActivationResult(
-                success = false,
-                message = "授权码无效。当前仍为 Free 体验版。",
-                state = current
+                success = true,
+                message = "已通过签名授权激活 Pro，本地领域、记忆和成果限制已解除。",
+                state = activated
             )
         }
         val activated = LicenseState(
@@ -115,13 +140,7 @@ class LicenseRepository {
             activationLabel = "Local beta Pro",
             activationSource = LicenseActivationSource.LocalBetaCode
         )
-        dataStore.edit { preferences ->
-            preferences[tierKey] = LicenseTier.Pro.name
-            preferences[activatedAtKey] = activated.activatedAt ?: 0L
-            preferences[activationFingerprintKey] = activated.activationFingerprint
-            preferences[activationLabelKey] = activated.activationLabel
-            preferences[activationSourceKey] = activated.activationSource.name
-        }
+        persist(activated)
         return LicenseActivationResult(
             success = true,
             message = "已激活 Pro 买断版，本地领域、记忆和成果限制已解除。",
@@ -176,6 +195,16 @@ class LicenseRepository {
             LicenseActivationSource.LocalBetaCode
         } else {
             LicenseActivationSource.Unknown
+        }
+    }
+
+    private suspend fun persist(state: LicenseState) {
+        dataStore.edit { preferences ->
+            preferences[tierKey] = state.tier.name
+            preferences[activatedAtKey] = state.activatedAt ?: 0L
+            preferences[activationFingerprintKey] = state.activationFingerprint
+            preferences[activationLabelKey] = state.activationLabel
+            preferences[activationSourceKey] = state.activationSource.name
         }
     }
 

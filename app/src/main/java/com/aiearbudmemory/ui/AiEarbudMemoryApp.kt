@@ -1233,9 +1233,16 @@ private fun CommercialEntitlementPanel(state: MainUiState, viewModel: MainViewMo
                     }
                 )
                 SettingsTextField(
-                    label = "本地 Beta Pro 授权码",
+                    label = "Beta 授权码或签名授权文本",
                     value = state.licenseActivationInput,
-                    onValueChange = viewModel::updateLicenseActivationInput
+                    onValueChange = viewModel::updateLicenseActivationInput,
+                    minLines = 2,
+                    singleLine = false
+                )
+                Text(
+                    "Beta 码只用于本地测试；签名授权通过后会显示为 Pro 签名授权，可作为正式授权来源继续验证商业发布流程。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = viewModel::activateProLicense,
