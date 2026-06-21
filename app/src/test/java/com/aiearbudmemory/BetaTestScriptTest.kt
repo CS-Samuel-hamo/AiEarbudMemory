@@ -39,6 +39,18 @@ class BetaTestScriptTest {
     }
 
     @Test
+    fun voiceRoundWithoutInterruptLeavesInterruptStepPending() {
+        val report = completeState(
+            includeVoiceInterrupt = false
+        ).betaTestScriptReport()
+
+        val interrupt = report.steps.first { it.id == "voice_interrupt" }
+        assertEquals(BetaScriptStepStatus.Pending, interrupt.status)
+        assertFalse(report.isComplete)
+        assertEquals("voice_interrupt", report.nextStep?.id)
+    }
+
+    @Test
     fun manualFailureOverridesAutomaticEvidence() {
         val report = completeState(
             extraEvents = listOf(event(BETA_SCRIPT_STEP_FAILED, 20L, "step=export reason=file_not_found"))
@@ -65,7 +77,10 @@ class BetaTestScriptTest {
         assertTrue(report.isComplete)
     }
 
-    private fun completeState(extraEvents: List<BetaEventEntity> = emptyList()) = MainUiState(
+    private fun completeState(
+        extraEvents: List<BetaEventEntity> = emptyList(),
+        includeVoiceInterrupt: Boolean = true
+    ) = MainUiState(
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
         turns = listOf(userTurn()),
@@ -74,9 +89,10 @@ class BetaTestScriptTest {
         outputArtifacts = listOf(artifact()),
         betaEvents = listOf(
             event("voice_round_completed", 5L),
+            if (includeVoiceInterrupt) event("voice_reply_interrupted", 5L) else null,
             event("artifact_exported", 6L),
             event("continue_last_used", 7L)
-        ) + extraEvents
+        ).filterNotNull() + extraEvents
     )
 
     private fun domain() = DomainEntity(

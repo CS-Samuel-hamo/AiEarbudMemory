@@ -1528,6 +1528,7 @@ private fun ReleaseReadinessItemRow(item: ReleaseReadinessItem) {
 private fun BetaMetricsPanel(state: MainUiState, viewModel: MainViewModel) {
     val events = state.betaEvents
     val voiceCompleted = events.countByName("voice_round_completed")
+    val voiceInterrupted = events.countByName("voice_reply_interrupted")
     val voiceIssues = events.countByNames("voice_round_failed", "voice_round_short_capture", "voice_turn_ignored")
     val artifactGenerated = events.countByName("artifact_generated")
     val artifactExported = events.countByName("artifact_exported")
@@ -1577,6 +1578,7 @@ private fun BetaMetricsPanel(state: MainUiState, viewModel: MainViewModel) {
                     "LLM 自测" to "${events.countByName("llm_self_test_passed")}/${events.countByName("llm_self_test_failed")}",
                     "搜索自测" to "${events.countByName("web_search_self_test_passed")}/${events.countByName("web_search_self_test_failed")}",
                     "语音成功" to "$voiceCompleted",
+                    "语音打断" to "$voiceInterrupted",
                     "语音问题" to "$voiceIssues",
                     "脚本通过" to "$scriptPassed"
                 )

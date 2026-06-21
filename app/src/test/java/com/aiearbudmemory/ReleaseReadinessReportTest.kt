@@ -78,9 +78,22 @@ class ReleaseReadinessReportTest {
         assertTrue(providerItem.detail.contains("真实 LLM"))
     }
 
+    @Test
+    fun missingVoiceInterruptBlocksBetaReadiness() {
+        val report = completeLoopState(
+            includeVoiceInterrupt = false
+        ).releaseReadinessReport()
+
+        val item = report.items.first { it.title == "语音打断验收" }
+        assertFalse(report.betaReady)
+        assertEquals(ReleaseReadinessStatus.Block, item.status)
+        assertTrue(item.blocksBeta)
+    }
+
     private fun completeLoopState(
         providerSettings: ProviderSettings = ProviderSettings(),
-        mockMode: Boolean = providerSettings.mockMode
+        mockMode: Boolean = providerSettings.mockMode,
+        includeVoiceInterrupt: Boolean = true
     ) = MainUiState(
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
@@ -89,9 +102,10 @@ class ReleaseReadinessReportTest {
         allMemories = listOf(memory()),
         outputArtifacts = listOf(artifact()),
         betaEvents = listOf(
+            if (includeVoiceInterrupt) event("voice_reply_interrupted", 5L) else null,
             event("artifact_exported", 6L),
             event("continue_last_used", 7L)
-        ),
+        ).filterNotNull(),
         providerSettings = providerSettings,
         mockMode = mockMode,
         providerConfigErrors = providerSettings.validationErrors()

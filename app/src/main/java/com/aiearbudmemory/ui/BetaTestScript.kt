@@ -80,6 +80,7 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
         betaEvents.anyNamed("artifact_exported")
     val hasContinue = betaEvents.anyNamed("continue_last_used")
     val voiceCompleted = betaEvents.anyNamed("voice_round_completed")
+    val voiceInterrupted = betaEvents.anyNamed("voice_reply_interrupted")
     val voiceIssue = betaEvents.anyNamed("voice_round_failed", "voice_round_short_capture", "voice_turn_ignored") ||
         audioDiagnostics.lastAudioError != null
 
@@ -109,6 +110,14 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
             autoPassed = voiceCompleted,
             autoFailed = voiceIssue,
             evidence = "route=${audioDiagnostics.activeRoute}; recorder=${audioDiagnostics.recorderState}; tts=${audioDiagnostics.ttsState}"
+        ),
+        step(
+            id = "voice_interrupt",
+            title = "语音打断",
+            actionLabel = "验证打断",
+            instruction = "让 AI 给一次较长回复，朗读中点“打断回复”，确认耳机/手机立即停止朗读并可以继续听。",
+            autoPassed = voiceInterrupted,
+            evidence = "voice_reply_interrupted=${betaEvents.countNamed("voice_reply_interrupted")}; tts=${audioDiagnostics.ttsState}"
         ),
         step(
             id = "conversation",

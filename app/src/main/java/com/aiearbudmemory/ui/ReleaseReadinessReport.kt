@@ -24,6 +24,8 @@ data class ReleaseReadinessReport(
 
 internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
     val loopReport = firstLoopCompletionReport()
+    val betaScriptReport = betaTestScriptReport()
+    val voiceInterruptStep = betaScriptReport.steps.firstOrNull { it.id == "voice_interrupt" }
     val providerGuide = providerVerificationGuide()
     val providerReadyForBeta = providerSettings.mockMode || providerGuide.readyForRealProviderTest
     val prototypeTts = providerSettings.usesPrototypePiperTts()
@@ -62,6 +64,21 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
                 ?: "当前使用 Android 系统 TTS，默认路线不捆绑原型语音资产。",
             blocksBeta = prototypeTts,
             blocksCommercial = prototypeTts
+        ),
+        ReleaseReadinessItem(
+            title = "语音打断验收",
+            status = if (voiceInterruptStep?.status == BetaScriptStepStatus.Passed) {
+                ReleaseReadinessStatus.Pass
+            } else {
+                ReleaseReadinessStatus.Block
+            },
+            detail = when (voiceInterruptStep?.status) {
+                BetaScriptStepStatus.Passed -> "已在真机脚本中验证朗读中可打断，并可继续听。"
+                BetaScriptStepStatus.Failed -> "真机脚本标记语音打断失败；需要先修复 TTS stop、状态显示或蓝牙播放路由。"
+                else -> "尚未验证朗读中点击“打断回复”是否能立即停止，并恢复继续听。"
+            },
+            blocksBeta = true,
+            blocksCommercial = true
         ),
         ReleaseReadinessItem(
             title = "问题报告导出",

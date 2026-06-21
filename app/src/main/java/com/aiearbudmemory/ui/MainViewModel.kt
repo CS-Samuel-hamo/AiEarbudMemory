@@ -1923,6 +1923,17 @@ class MainViewModel(
                 _uiState.update { it.copy(selectedTab = AppTab.Home) }
                 startVoiceSession()
             }
+            "voice_interrupt" -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.Home,
+                        status = "请让 AI 做一次较长回复，朗读中点击“打断回复”，确认声音立即停止后标记通过。"
+                    )
+                }
+                if (!_uiState.value.audioDiagnostics.voiceSessionActive) {
+                    startVoiceSession()
+                }
+            }
             "conversation" -> startGuidedTextLearning()
             "summary" -> summarizeCurrentSession()
             "memory" -> {
@@ -2091,6 +2102,10 @@ class MainViewModel(
         manualVoiceRoundJob = null
         stopAutoVoiceLoop(stopRecorder = true)
         holdToTalkActive = false
+        recordBetaEvent(
+            "voice_reply_interrupted",
+            "resume=$shouldResumeListening route=${_uiState.value.audioDiagnostics.activeRoute.take(80)}"
+        )
         _uiState.update {
             it.copy(
                 voiceProcessing = false,
@@ -3112,6 +3127,7 @@ class MainViewModel(
         appendLine("web_search_self_test_passed=${state.betaEvents.countByName("web_search_self_test_passed")}")
         appendLine("web_search_self_test_failed=${state.betaEvents.countByName("web_search_self_test_failed")}")
         appendLine("voice_round_completed=${state.betaEvents.countByName("voice_round_completed")}")
+        appendLine("voice_reply_interrupted=${state.betaEvents.countByName("voice_reply_interrupted")}")
         appendLine("voice_round_issues=${state.betaEvents.countByNames("voice_round_failed", "voice_round_short_capture", "voice_turn_ignored")}")
         appendLine("beta_script_step_started=${state.betaEvents.countByName(BETA_SCRIPT_STEP_STARTED)}")
         appendLine("beta_script_step_passed=${state.betaEvents.countByName(BETA_SCRIPT_STEP_PASSED)}")
