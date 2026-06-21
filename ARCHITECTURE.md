@@ -284,6 +284,7 @@ Release packaging should use `tools/release/build_release_candidate.ps1` so sign
 Beta handoff should then use `tools/release/package_beta_distribution.ps1`, which records APK SHA256, size, current git commit, release build git commit, release report path, signing state, license public-key state, test state, source cleanliness, and the tester validation script. Unsigned handoff packages require an explicit validation flag and are labelled as pipeline-validation only; signed builds that skipped tests, came from dirty source, or no longer match the current commit require explicit internal-validation flags and are not labelled as tester-ready beta candidates.
 Crash reporting is local-first for Beta: reports stay on device, summaries are versioned, and current-version crashes block Beta readiness; formal commercial release still needs a production crash-free metric source if telemetry is introduced.
 Store compliance is a separate release gate: product-covered privacy/export/key-storage items can pass, but permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process stay blocked until human legal/store review is complete.
+Store review material should be generated with `tools/release/generate_store_review_pack.ps1`; the pack contains permission disclosure, data safety, store listing, support/incident, release evidence, and warning drafts for human review, but does not replace final legal, payment, refund, or store-submission approval.
 
 ## Failure Boundaries
 

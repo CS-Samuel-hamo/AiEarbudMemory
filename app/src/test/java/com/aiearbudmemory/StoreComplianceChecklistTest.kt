@@ -27,8 +27,12 @@ class StoreComplianceChecklistTest {
             report.items.first { it.id == "payment_terms" }.status
         )
         assertEquals(
-            StoreComplianceStatus.Missing,
+            StoreComplianceStatus.ReviewNeeded,
             report.items.first { it.id == "store_listing_assets" }.status
+        )
+        assertEquals(
+            StoreComplianceStatus.ReviewNeeded,
+            report.items.first { it.id == "support_incident_process" }.status
         )
         assertTrue(report.summary().contains("仍有"))
     }

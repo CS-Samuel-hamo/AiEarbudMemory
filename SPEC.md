@@ -541,6 +541,15 @@ Unsigned handoff packages are allowed only for internal pipeline validation:
 .\tools\release\package_beta_distribution.ps1 -AllowUnsigned -TesterCohort "internal-pipeline"
 ```
 
+Store review drafts must be generated as review material, not final legal approval:
+
+```powershell
+.\tools\release\generate_store_review_pack.ps1 `
+  -SupportEmail "beta-support@example.com" `
+  -PrivacyUrl "https://example.com/privacy" `
+  -WebsiteUrl "https://example.com/aiearbudmemory"
+```
+
 Debug APK:
 
 ```text

@@ -114,14 +114,14 @@ object StoreComplianceChecklist {
                 StoreComplianceItem(
                     id = "store_listing_assets",
                     title = "应用商店素材",
-                    status = StoreComplianceStatus.Missing,
-                    detail = "仍需准备应用简介、截图、图标、功能说明、权限解释、支持邮箱/网页和目标用户说明。"
+                    status = StoreComplianceStatus.ReviewNeeded,
+                    detail = "发布资料包可生成应用简介、权限说明和数据安全草案；仍需最终截图、图标、隐私 URL、支持入口和人工商店审核。"
                 ),
                 StoreComplianceItem(
                     id = "support_incident_process",
                     title = "支持与事故处理",
-                    status = StoreComplianceStatus.Missing,
-                    detail = "仍需定义用户支持入口、问题报告处理流程、崩溃/隐私事故响应和版本回滚策略。"
+                    status = StoreComplianceStatus.ReviewNeeded,
+                    detail = "发布资料包可生成支持与事故处理草案；仍需指定真实负责人、支持入口、响应 SLA 和回滚执行人。"
                 )
             )
         )

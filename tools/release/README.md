@@ -141,6 +141,32 @@ Use `-CopyApk` only when you intentionally want the APK copied into the
 generated handoff folder. The default keeps the large APK in the Gradle output
 directory and records its path plus SHA256.
 
+## Store Review Pack
+
+Generate a human-review package for store listing, data safety, permissions,
+support process, and release evidence:
+
+```powershell
+.\tools\release\generate_store_review_pack.ps1 `
+  -SupportEmail "beta-support@example.com" `
+  -PrivacyUrl "https://example.com/privacy" `
+  -WebsiteUrl "https://example.com/aiearbudmemory"
+```
+
+The generated pack includes:
+
+- `permission_disclosure.md`
+- `data_safety_draft.md`
+- `store_listing_draft.md`
+- `support_incident_playbook.md`
+- `release_evidence_summary.md`
+- `review_warnings.md`
+- `review_pack_manifest.txt`
+
+This pack is a draft for human review. It is not legal approval, a final
+privacy policy, final store metadata, or a substitute for payment/refund/support
+terms.
+
 ## Safety Rules
 
 - Do not commit keystores, passwords, license private keys, generated licenses,
