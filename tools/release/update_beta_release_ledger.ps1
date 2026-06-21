@@ -119,6 +119,7 @@ if ($licenseSubject -and $licenseSubject -ne $TesterLabel) {
 $ledgerCsv = Join-Path $ledgerFull "beta_release_ledger.csv"
 $ledgerMd = Join-Path $ledgerFull "beta_release_ledger.md"
 $timestamp = Get-Date -Format o
+$extraCsvColumns = @("apk_version_name", "apk_version_code")
 
 if (-not (Test-Path -LiteralPath $ledgerCsv)) {
     $header = @(
@@ -135,9 +136,31 @@ if (-not (Test-Path -LiteralPath $ledgerCsv)) {
         "license_subject",
         "license_token_sha256",
         "reason",
-        "notes"
+        "notes",
+        "apk_version_name",
+        "apk_version_code"
     ) -join ","
     Set-Content -Path $ledgerCsv -Value $header -Encoding UTF8
+} else {
+    $existingLines = Get-Content -Path $ledgerCsv -Encoding UTF8
+    if ($existingLines.Count -gt 0) {
+        $headerColumns = $existingLines[0].Split(",")
+        $missingColumns = $extraCsvColumns | Where-Object { $_ -notin $headerColumns }
+        if ($missingColumns.Count -gt 0) {
+            $migrated = New-Object System.Collections.Generic.List[string]
+            $newHeader = @($existingLines[0]) + $missingColumns
+            $migrated.Add(($newHeader -join ","))
+            foreach ($line in ($existingLines | Select-Object -Skip 1)) {
+                if ([string]::IsNullOrWhiteSpace($line)) {
+                    $migrated.Add($line)
+                } else {
+                    $emptyValues = ($missingColumns | ForEach-Object { Csv-Escape "" }) -join ","
+                    $migrated.Add((@($line, $emptyValues) -join ","))
+                }
+            }
+            Set-Content -Path $ledgerCsv -Value $migrated.ToArray() -Encoding UTF8
+        }
+    }
 }
 
 $rowValues = @(
@@ -154,7 +177,9 @@ $rowValues = @(
     $licenseSubject,
     (Value-OrBlank $license "token_sha256"),
     $Reason,
-    $Notes
+    $Notes,
+    (Value-OrBlank $distribution "apk_version_name"),
+    (Value-OrBlank $distribution "apk_version_code")
 )
 $row = ($rowValues | ForEach-Object { Csv-Escape $_ }) -join ","
 Add-Content -Path $ledgerCsv -Value $row -Encoding UTF8
@@ -170,6 +195,7 @@ $entry = @(
     "- Cohort: $(Value-OrBlank $distribution "tester_cohort")",
     "- Classification: $classification",
     "- APK SHA256: $(Value-OrBlank $distribution "apk_sha256")",
+    "- APK version: $(Value-OrBlank $distribution "apk_version_name") ($(Value-OrBlank $distribution "apk_version_code"))",
     "- Release commit: $(Value-OrBlank $distribution "release_git_commit")",
     "- Handoff commit: $(Value-OrBlank $distribution "git_commit")",
     "- Tests run: $(Value-OrBlank $distribution "tests_run")",

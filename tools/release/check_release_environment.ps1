@@ -183,20 +183,27 @@ if (-not [string]::IsNullOrWhiteSpace($ReleaseReportPath) -and (Test-Path -Liter
     } else {
         Add-Fail "release_tests_run" "Release report does not show tests_run=True."
     }
-    if (Is-TrueValue (Report-Value $release "allow_unsigned")) {
-        if ($AllowUnsignedValidation) {
-            Add-Warn "release_signed" "Release report is unsigned validation only."
+      if (Is-TrueValue (Report-Value $release "allow_unsigned")) {
+          if ($AllowUnsignedValidation) {
+              Add-Warn "release_signed" "Release report is unsigned validation only."
         } else {
             Add-Fail "release_signed" "Release report was built with allow_unsigned=True."
         }
     } elseif (Is-TrueValue (Report-Value $release "release_signing_configured")) {
         Add-Pass "release_signed" "Release signing configured."
-    } else {
-        Add-Fail "release_signed" "Release signing is not configured."
-    }
-} else {
-    Add-Fail "release_report_exists" "Build a release candidate first."
-}
+      } else {
+          Add-Fail "release_signed" "Release signing is not configured."
+      }
+      $releaseVersionName = Report-Value $release "apk_version_name"
+      $releaseVersionCode = Report-Value $release "apk_version_code"
+      if ($releaseVersionName -and $releaseVersionCode) {
+          Add-Pass "release_apk_version" "$releaseVersionName ($releaseVersionCode)"
+      } else {
+          Add-Fail "release_apk_version" "Release report must include apk_version_name and apk_version_code."
+      }
+  } else {
+      Add-Fail "release_report_exists" "Build a release candidate first."
+  }
 
 if (-not [string]::IsNullOrWhiteSpace($DistributionManifestPath) -and (Test-Path -LiteralPath $DistributionManifestPath)) {
     Add-Pass "distribution_manifest_exists" $DistributionManifestPath
@@ -208,14 +215,21 @@ if (-not [string]::IsNullOrWhiteSpace($DistributionManifestPath) -and (Test-Path
     } else {
         Add-Fail "distribution_classification" "Expected SIGNED_BETA_CANDIDATE, got '$classification'."
     }
-    if (Is-TrueValue (Report-Value $distribution "tests_run")) {
-        Add-Pass "distribution_tests_run" "tests_run=True"
-    } else {
-        Add-Fail "distribution_tests_run" "Distribution manifest does not show tests_run=True."
-    }
-} else {
-    Add-Warn "distribution_manifest_exists" "Package beta distribution after building a candidate."
-}
+      if (Is-TrueValue (Report-Value $distribution "tests_run")) {
+          Add-Pass "distribution_tests_run" "tests_run=True"
+      } else {
+          Add-Fail "distribution_tests_run" "Distribution manifest does not show tests_run=True."
+      }
+      $distributionVersionName = Report-Value $distribution "apk_version_name"
+      $distributionVersionCode = Report-Value $distribution "apk_version_code"
+      if ($distributionVersionName -and $distributionVersionCode) {
+          Add-Pass "distribution_apk_version" "$distributionVersionName ($distributionVersionCode)"
+      } else {
+          Add-Fail "distribution_apk_version" "Distribution manifest must include apk_version_name and apk_version_code."
+      }
+  } else {
+      Add-Warn "distribution_manifest_exists" "Package beta distribution after building a candidate."
+  }
 
 if (-not [string]::IsNullOrWhiteSpace($StoreReviewPackDir) -and (Test-Path -LiteralPath $StoreReviewPackDir)) {
     $requiredReviewFiles = @(

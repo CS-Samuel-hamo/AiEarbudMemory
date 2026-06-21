@@ -97,6 +97,9 @@ $licenseKeyConfigured = Report-Bool $report "license_public_key_configured"
 $testsRun = Report-Bool $report "tests_run"
 $reportGitDirty = Report-Bool $report "git_dirty"
 $reportGitCommit = if ($report.ContainsKey("git_commit")) { $report["git_commit"] } else { "unknown" }
+$apkApplicationId = if ($report.ContainsKey("apk_application_id")) { $report["apk_application_id"] } else { "" }
+$apkVersionCode = if ($report.ContainsKey("apk_version_code")) { $report["apk_version_code"] } else { "" }
+$apkVersionName = if ($report.ContainsKey("apk_version_name")) { $report["apk_version_name"] } else { "" }
 $currentGitCommit = Git-Commit
 $currentGitDirty = Git-Dirty
 $isUnsigned = $reportAllowsUnsigned -or $apkLooksUnsigned -or (-not $signingConfigured)
@@ -161,6 +164,9 @@ $manifest = @(
     "apk_copied_to=$copiedApkPath",
     "apk_bytes=$($apk.Length)",
     "apk_sha256=$($hash.Hash)",
+    "apk_application_id=$apkApplicationId",
+    "apk_version_code=$apkVersionCode",
+    "apk_version_name=$apkVersionName",
     "release_report=$ReportPath",
     "release_signing_configured=$signingConfigured",
     "license_public_key_configured=$licenseKeyConfigured",
@@ -183,6 +189,7 @@ $handout = @(
     "- Path: $($apk.FullName)",
     "- SHA256: $($hash.Hash)",
     "- Size: $($apk.Length) bytes",
+    "- Version: $apkVersionName ($apkVersionCode)",
     "- Tests run: $testsRun",
     "- Release commit: $reportGitCommit",
     "- Current commit: $currentGitCommit",

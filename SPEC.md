@@ -557,7 +557,7 @@ External tester packages must pass the mechanical Beta release audit before dist
   -TesterLabel "beta-001"
 ```
 
-Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. The first signed Beta line must use Android `versionName=0.1.0-beta.1` and `versionCode=2` or newer so phone verification reports cannot be confused with the earlier `0.1.0-phase-a` demo install. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
+Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Release reports, distribution manifests, the external beta ledger, phone preflight reports, and phone verification reports must carry APK version metadata. The first signed Beta line must use Android `versionName=0.1.0-beta.1` and `versionCode=2` or newer so phone verification reports cannot be confused with the earlier `0.1.0-phase-a` demo install. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
@@ -610,7 +610,8 @@ Install a signed Beta candidate:
 ```
 
 The signed Beta installer must verify release signing, configured license public
-key, tests_run, `SIGNED_BETA_CANDIDATE`, and APK SHA256 before installing. It
+key, tests_run, `SIGNED_BETA_CANDIDATE`, APK SHA256, and expected APK version
+metadata before installing. It
 must support `-CheckOnly` without installing or uninstalling and must write a
 phone preflight report to
 `app\build\outputs\beta_phone_preflight\<timestamp>\install_preflight_report.txt`
@@ -648,6 +649,7 @@ Post-install verification:
 
 The verification helper must read the installed package path, compare the
 installed `base.apk` SHA256 with the distribution manifest when Android allows
-it, record package version/signing metadata, optionally launch `MainActivity`,
-and write a phone verification report. It must not install, uninstall, clear
-app data, or mutate user data.
+it, compare installed versionName/versionCode with the distribution manifest,
+record package version/signing metadata, optionally launch `MainActivity`, and
+write a phone verification report. It must not install, uninstall, clear app
+data, or mutate user data.

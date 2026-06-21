@@ -126,6 +126,8 @@ $expectedHash = Report-Value $distribution "apk_sha256"
 if ([string]::IsNullOrWhiteSpace($expectedHash)) {
     throw "Distribution manifest has no apk_sha256."
 }
+$expectedVersionCode = Report-Value $distribution "apk_version_code"
+$expectedVersionName = Report-Value $distribution "apk_version_name"
 
 $adb = Resolve-Adb
 $devicesOutput = & $adb devices
@@ -159,6 +161,8 @@ Add-Line $lines "distribution_git_commit=$(Report-Value $distribution "git_commi
 Add-Line $lines "distribution_release_git_commit=$(Report-Value $distribution "release_git_commit")"
 Add-Line $lines "classification=$classification"
 Add-Line $lines "expected_apk_sha256=$expectedHash"
+Add-Line $lines "expected_apk_version_code=$expectedVersionCode"
+Add-Line $lines "expected_apk_version_name=$expectedVersionName"
 
 $packagePathResult = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "pm", "path", $PackageName)
 if ($packagePathResult.ExitCode -ne 0 -or -not ($packagePathResult.Output -match "package:")) {
@@ -192,7 +196,30 @@ if ($remoteHashResult.ExitCode -eq 0 -and $remoteHashResult.Output -match "^[0-9
 }
 
 $dump = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "dumpsys", "package", $PackageName)
+$versionAvailable = $false
+$versionOk = $true
 if ($dump.ExitCode -eq 0) {
+    $installedVersionCode = ""
+    $installedVersionName = ""
+    if ($dump.Output -match "versionCode=(\d+)") {
+        $installedVersionCode = $Matches[1]
+    }
+    if ($dump.Output -match "versionName=([^\r\n]+)") {
+        $installedVersionName = $Matches[1].Trim()
+    }
+    if ($installedVersionCode -or $installedVersionName) {
+        $versionAvailable = $true
+        Add-Line $lines "installed_version_code=$installedVersionCode"
+        Add-Line $lines "installed_version_name=$installedVersionName"
+        if ($expectedVersionCode) {
+            Add-Line $lines "installed_version_code_match=$($installedVersionCode -eq $expectedVersionCode)"
+            $versionOk = $versionOk -and ($installedVersionCode -eq $expectedVersionCode)
+        }
+        if ($expectedVersionName) {
+            Add-Line $lines "installed_version_name_match=$($installedVersionName -eq $expectedVersionName)"
+            $versionOk = $versionOk -and ($installedVersionName -eq $expectedVersionName)
+        }
+    }
     $interesting = $dump.Output.Split([Environment]::NewLine) |
         Where-Object {
             $_ -match "versionCode=|versionName=|firstInstallTime=|lastUpdateTime=|installerPackageName=|signing|Signing"
@@ -229,11 +256,12 @@ if ($ShowLogs) {
 }
 
 $hashOk = (-not $hashAvailable) -or ($installedHash -eq $expectedHash)
-$verified = $hashOk -and $launchOk
+$verified = $hashOk -and $versionOk -and $launchOk
 Add-Line $lines ""
 Add-Line $lines "[result]"
 Add-Line $lines "verification_status=$(if ($verified) { "passed" } else { "failed" })"
 Add-Line $lines "hash_verified=$hashOk"
+Add-Line $lines "version_verified=$versionOk"
 Add-Line $lines "launch_verified=$launchOk"
 Write-Report -Path $resolvedReportPath -Lines $lines
 
@@ -241,6 +269,10 @@ Write-Host "Signed Beta phone verification report: $resolvedReportPath"
 if (-not $hashOk) {
     Write-Host "Installed APK hash does not match the distribution manifest."
     exit 6
+}
+if (-not $versionOk) {
+    Write-Host "Installed APK version does not match the distribution manifest."
+    exit 8
 }
 if (-not $launchOk) {
     Write-Host "App launch verification failed."

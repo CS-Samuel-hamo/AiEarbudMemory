@@ -282,6 +282,7 @@ Beta release audit:
 
 The default handoff requires a signed build, configured license public key, `tests_run=True`, a clean release build source, and a current git commit that matches the release-candidate report.
 The first signed Beta line uses Android `versionName=0.1.0-beta.1` and `versionCode=2`, so tester phones and verification reports can distinguish it from the earlier `0.1.0-phase-a` demo install.
+Release reports, distribution manifests, the external beta ledger, phone preflight reports, and phone verification reports all carry APK version metadata so SHA checks and human-readable version checks stay aligned.
 
 For internal unsigned pipeline validation only:
 

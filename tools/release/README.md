@@ -151,6 +151,7 @@ The script runs:
 - `BuildConfig` checks for `RELEASE_SIGNING_CONFIGURED=true`
 - `BuildConfig` checks for a non-empty license public key
 - clean git worktree and build commit reporting
+- APK application id, versionName, and versionCode from Gradle `output-metadata.json`
 - a report at `app/build/outputs/release_candidate/release_candidate_report.txt`
 
 By default, signed release candidates refuse a dirty git worktree. For internal
@@ -200,9 +201,9 @@ script refuses to package it for testers.
 
 The handoff script writes:
 
-- `distribution_manifest.txt` with APK path, SHA256, size, git commit, signing
-  state, license public-key state, test state, source cleanliness, and release
-  report path
+- `distribution_manifest.txt` with APK path, SHA256, size, versionName,
+  versionCode, git commit, signing state, license public-key state, test state,
+  source cleanliness, and release report path
 - `tester_handout.md` with the real-phone validation flow testers should run
 
 Unsigned builds are rejected by default. For internal pipeline validation only:

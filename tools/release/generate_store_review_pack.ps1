@@ -335,6 +335,7 @@ $releaseLines = @(
     "- Report path: $ReleaseReportPath",
     "- APK: $(Report-Value $releaseReport "apk")",
     "- APK bytes: $(Report-Value $releaseReport "apk_bytes")",
+    "- APK version: $(Report-Value $releaseReport "apk_version_name") ($(Report-Value $releaseReport "apk_version_code"))",
     "- Release git commit: $(Report-Value $releaseReport "git_commit")",
     "- Release git dirty: $(Report-Value $releaseReport "git_dirty")",
     "- Signing configured: $(Report-Value $releaseReport "release_signing_configured")",
@@ -347,6 +348,7 @@ $releaseLines = @(
     "- Classification: $(Report-Value $distributionReport "classification")",
     "- Tester cohort: $(Report-Value $distributionReport "tester_cohort")",
     "- APK SHA256: $(Report-Value $distributionReport "apk_sha256")",
+    "- APK version: $(Report-Value $distributionReport "apk_version_name") ($(Report-Value $distributionReport "apk_version_code"))",
     "- Handoff git commit: $(Report-Value $distributionReport "git_commit")",
     "- Handoff git dirty: $(Report-Value $distributionReport "git_dirty")",
     "- Release git commit: $(Report-Value $distributionReport "release_git_commit")",
@@ -381,6 +383,9 @@ if ((Report-Value $distributionReport "classification") -ne "SIGNED_BETA_CANDIDA
 }
 if ((Report-Value $distributionReport "tests_run") -ne "True" -and (Report-Value $distributionReport "tests_run") -ne "true") {
     $warningLines += "- Latest distribution manifest does not show tests_run=True."
+}
+if ([string]::IsNullOrWhiteSpace((Report-Value $distributionReport "apk_version_name")) -or [string]::IsNullOrWhiteSpace((Report-Value $distributionReport "apk_version_code"))) {
+    $warningLines += "- Latest distribution manifest lacks APK version metadata."
 }
 if ($gitDirty) {
     $warningLines += "- Current git worktree is dirty; store review pack is not from a clean source state."

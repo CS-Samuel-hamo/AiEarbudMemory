@@ -33,6 +33,39 @@ function Invoke-Step($Description, [scriptblock]$Block) {
     }
 }
 
+function Read-ApkOutputMetadata($RepoRoot, $Apk) {
+    $metadataPath = Join-Path $Apk.DirectoryName "output-metadata.json"
+    if (-not (Test-Path -LiteralPath $metadataPath)) {
+        return [pscustomobject]@{
+            ApplicationId = ""
+            VersionCode = ""
+            VersionName = ""
+        }
+    }
+
+    try {
+        $metadata = Get-Content -Path $metadataPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $element = $metadata.elements |
+            Where-Object { $_.outputFile -eq $Apk.Name } |
+            Select-Object -First 1
+        if (-not $element) {
+            $element = $metadata.elements | Select-Object -First 1
+        }
+        return [pscustomobject]@{
+            ApplicationId = "$($metadata.applicationId)"
+            VersionCode = "$($element.versionCode)"
+            VersionName = "$($element.versionName)"
+        }
+    } catch {
+        Write-Warning "Could not parse APK output metadata at ${metadataPath}: $($_.Exception.Message)"
+        return [pscustomobject]@{
+            ApplicationId = ""
+            VersionCode = ""
+            VersionName = ""
+        }
+    }
+}
+
 function Git-Commit {
     try {
         $commit = (& git rev-parse --short HEAD 2>$null).Trim()
@@ -141,6 +174,7 @@ $buildConfigPath = Join-Path $repoRoot "app\build\generated\source\buildConfig\r
 $buildConfig = if (Test-Path $buildConfigPath) { Get-Content -Path $buildConfigPath -Raw } else { "" }
 $signingFlag = if ($buildConfig -match 'RELEASE_SIGNING_CONFIGURED = true') { "true" } else { "false" }
 $publicKeyConfigured = if ($buildConfig -match 'LICENSE_PUBLIC_KEY_BASE64 = "";') { "false" } else { "true" }
+$apkMetadata = Read-ApkOutputMetadata -RepoRoot $repoRoot -Apk $selectedApk
 
 if (-not $AllowUnsigned -and $signingFlag -ne "true") {
     throw "BuildConfig says RELEASE_SIGNING_CONFIGURED=false. Refusing to mark this as a release candidate."
@@ -161,6 +195,9 @@ $report = @(
     "allow_unsigned=$AllowUnsigned",
     "apk=$($selectedApk.FullName)",
     "apk_bytes=$($selectedApk.Length)",
+    "apk_application_id=$($apkMetadata.ApplicationId)",
+    "apk_version_code=$($apkMetadata.VersionCode)",
+    "apk_version_name=$($apkMetadata.VersionName)",
     "release_signing_configured=$signingFlag",
     "license_public_key_configured=$publicKeyConfigured",
     "tests_run=$(-not $SkipTests)"

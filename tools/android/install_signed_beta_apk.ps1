@@ -55,6 +55,14 @@ function Report-Value($Values, $Name) {
     return ""
 }
 
+function Report-FirstValue($Primary, $Secondary, $Name) {
+    $value = Report-Value $Primary $Name
+    if (-not [string]::IsNullOrWhiteSpace($value)) {
+        return $value
+    }
+    return Report-Value $Secondary $Name
+}
+
 function Require-TrueField($Values, $Name, $Message) {
     $value = Report-Value $Values $Name
     if (-not "$value".Equals("true", [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -347,6 +355,9 @@ function Write-PreflightReport {
     Add-ReportLine $lines "apk_bytes=$($Apk.Length)"
     Add-ReportLine $lines "apk_size_mb=$SizeMb"
     Add-ReportLine $lines "apk_sha256=$Hash"
+    Add-ReportLine $lines "expected_apk_application_id=$(Report-FirstValue $Distribution $Release "apk_application_id")"
+    Add-ReportLine $lines "expected_apk_version_code=$(Report-FirstValue $Distribution $Release "apk_version_code")"
+    Add-ReportLine $lines "expected_apk_version_name=$(Report-FirstValue $Distribution $Release "apk_version_name")"
     Add-ReportLine $lines "release_report=$ReleaseReportPath"
     Add-ReportLine $lines "distribution_manifest=$DistributionManifestPath"
     Add-ReportLine $lines "release_git_commit=$(Report-Value $Release "git_commit")"
@@ -469,6 +480,11 @@ Write-Host "Installing signed Beta APK to $Serial"
 Write-Host "APK: $($apk.FullName)"
 Write-Host "Size: $sizeMb MB"
 Write-Host "SHA256: $hash"
+$candidateVersionName = Report-FirstValue $distribution $release "apk_version_name"
+$candidateVersionCode = Report-FirstValue $distribution $release "apk_version_code"
+if ($candidateVersionName -or $candidateVersionCode) {
+    Write-Host "Version: $candidateVersionName ($candidateVersionCode)"
+}
 $installedStatus = Get-InstalledPackageStatus -Adb $adb -Serial $Serial
 Write-InstalledPackageStatus -Status $installedStatus
 

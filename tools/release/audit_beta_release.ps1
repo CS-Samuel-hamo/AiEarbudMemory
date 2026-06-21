@@ -202,6 +202,10 @@ if ($distributionReleaseReport) {
 $reportedApk = Report-Value $distribution "apk"
 $reportedHash = Report-Value $distribution "apk_sha256"
 $reportedBytes = Report-Value $distribution "apk_bytes"
+$releaseVersionCode = Report-Value $release "apk_version_code"
+$releaseVersionName = Report-Value $release "apk_version_name"
+$distributionVersionCode = Report-Value $distribution "apk_version_code"
+$distributionVersionName = Report-Value $distribution "apk_version_name"
 if (-not [string]::IsNullOrWhiteSpace($reportedApk) -and (Test-Path -LiteralPath $reportedApk)) {
     $apk = Get-Item -LiteralPath $reportedApk
     $actualHash = (Get-FileHash -Path $apk.FullName -Algorithm SHA256).Hash
@@ -217,6 +221,16 @@ if (-not [string]::IsNullOrWhiteSpace($reportedApk) -and (Test-Path -LiteralPath
     }
 } else {
     Add-Fail "apk_exists" "APK path from distribution manifest is missing: $reportedApk"
+}
+
+if ($releaseVersionCode -and $releaseVersionName -and $distributionVersionCode -and $distributionVersionName) {
+    if ($releaseVersionCode -eq $distributionVersionCode -and $releaseVersionName -eq $distributionVersionName) {
+        Add-Pass "apk_version_metadata" "$distributionVersionName ($distributionVersionCode)"
+    } else {
+        Add-Fail "apk_version_metadata" "Release version '$releaseVersionName ($releaseVersionCode)' differs from distribution '$distributionVersionName ($distributionVersionCode)'."
+    }
+} else {
+    Add-Fail "apk_version_metadata" "Release report and distribution manifest must include apk_version_name and apk_version_code."
 }
 
 if (-not [string]::IsNullOrWhiteSpace($StoreReviewPackDir) -and (Test-Path -LiteralPath $StoreReviewPackDir)) {
