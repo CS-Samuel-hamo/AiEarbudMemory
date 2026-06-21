@@ -72,9 +72,16 @@ function Invoke-Adb {
         [string]$Serial,
         [string[]]$AdbArgs
     )
-    $output = & $Adb -s $Serial @AdbArgs 2>&1
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & $Adb -s $Serial @AdbArgs 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     return [pscustomobject]@{
-        ExitCode = $LASTEXITCODE
+        ExitCode = $exitCode
         Output = ($output -join [Environment]::NewLine)
     }
 }
