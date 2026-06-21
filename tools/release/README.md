@@ -5,8 +5,25 @@ accidentally treated as commercial-ready without signing and a license public ke
 
 ## Signed Release Candidate
 
+First create release secrets outside the repository:
+
 ```powershell
-$env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.jks'
+.\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
+. "D:\secure\aiearbudmemory-release\release.env.ps1"
+```
+
+The bootstrap script generates:
+
+- `aiearbudmemory-release.p12` for Android release signing
+- `license-private.pem` for issuing offline Pro licenses
+- `license-public-base64.txt` for app-side signed-license verification
+- `release.env.ps1` with local environment variables for the release build
+- `release-secrets-manifest.txt` with non-secret fingerprints and file paths
+
+Keep the entire output directory outside the repository and backup it securely.
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'

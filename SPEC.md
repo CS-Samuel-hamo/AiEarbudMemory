@@ -490,7 +490,12 @@ $env:Path="$env:JAVA_HOME\bin;$env:Path"
 Signed release candidates must be built only with local environment variables or Gradle properties, never committed secrets:
 
 ```powershell
-$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
+.\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
+. "D:\secure\aiearbudmemory-release\release.env.ps1"
+```
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'

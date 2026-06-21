@@ -25,7 +25,11 @@ function Require-Value($Name, $Value) {
 function Invoke-Step($Description, [scriptblock]$Block) {
     Write-Host ""
     Write-Host "== $Description =="
+    $global:LASTEXITCODE = 0
     & $Block
+    if ($global:LASTEXITCODE -ne 0) {
+        throw "$Description failed with exit code $global:LASTEXITCODE"
+    }
 }
 
 $repoRoot = Resolve-RepoRoot

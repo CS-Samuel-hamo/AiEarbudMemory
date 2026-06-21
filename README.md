@@ -211,8 +211,15 @@ app/build/outputs/apk/debug/app-debug.apk
 
 Release candidate signing:
 
+Generate local release secrets outside the repository:
+
 ```powershell
-$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.jks'
+.\tools\release\bootstrap_release_secrets.ps1 -OutputDir "D:\secure\aiearbudmemory-release"
+. "D:\secure\aiearbudmemory-release\release.env.ps1"
+```
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\path\to\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'
