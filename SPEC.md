@@ -160,6 +160,7 @@ Bottom navigation:
    - privacy/export
    - advanced diagnostics
    - release hardening checklist separating Beta readiness from formal commercial-release blockers
+   - real-phone Beta readiness gate that blocks debug, old, or unsigned release builds before external phone testing
    - real-phone Beta test script with one-tap step actions and pass/fail markers for signed-beta install verification, provider, domain, voice, conversation, summary, memory, artifact, export, and continue-last
    - local crash report export and clear controls
    - local commercial-validation signal buttons for Pro buy-once willingness and Plus interest

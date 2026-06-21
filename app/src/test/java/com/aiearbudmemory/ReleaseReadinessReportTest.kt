@@ -46,6 +46,10 @@ class ReleaseReadinessReportTest {
             ReleaseReadinessStatus.Block,
             report.items.first { it.title == "生产支付/授权" }.status
         )
+        assertEquals(
+            ReleaseReadinessStatus.Pass,
+            report.items.first { it.title == "Signed Beta 安装" }.status
+        )
     }
 
     @Test
@@ -86,9 +90,26 @@ class ReleaseReadinessReportTest {
         assertEquals(ReleaseReadinessStatus.Pass, paymentItem.status)
         assertTrue(paymentItem.detail.contains("生产级授权来源"))
         assertEquals(
-            ReleaseReadinessStatus.Block,
+            ReleaseReadinessStatus.Pass,
             report.items.first { it.title == "发布包与签名" }.status
         )
+        assertEquals(
+            ReleaseReadinessStatus.Block,
+            report.items.first { it.title == "商店合规与法务" }.status
+        )
+    }
+
+    @Test
+    fun debugBuildWithCompletedLoopStillBlocksSignedBetaInstallReadiness() {
+        val report = completeLoopState(
+            appBuildInfo = debugBuildInfo()
+        ).releaseReadinessReport()
+
+        val installItem = report.items.first { it.title == "Signed Beta 安装" }
+        assertFalse(report.betaReady)
+        assertEquals(ReleaseReadinessStatus.Block, installItem.status)
+        assertTrue(installItem.blocksBeta)
+        assertTrue(installItem.detail.contains("debug"))
     }
 
     @Test
@@ -97,8 +118,11 @@ class ReleaseReadinessReportTest {
             appBuildInfo = releaseBuildInfo(signed = false)
         ).releaseReadinessReport()
 
+        val installItem = report.items.first { it.title == "Signed Beta 安装" }
         val packageItem = report.items.first { it.title == "发布包与签名" }
+        assertFalse(report.betaReady)
         assertFalse(report.commercialReady)
+        assertEquals(ReleaseReadinessStatus.Block, installItem.status)
         assertEquals(ReleaseReadinessStatus.Block, packageItem.status)
         assertTrue(packageItem.detail.contains("未检测到 release 签名配置"))
     }
@@ -238,7 +262,7 @@ class ReleaseReadinessReportTest {
         mockMode: Boolean = providerSettings.mockMode,
         includeVoiceInterrupt: Boolean = true,
         licenseState: LicenseState = LicenseState(),
-        appBuildInfo: AppBuildInfo = debugBuildInfo(),
+        appBuildInfo: AppBuildInfo = releaseBuildInfo(signed = true),
         crashReportSummary: CrashReportSummary = CrashReportSummary(
             currentVersionName = appBuildInfo.versionName,
             currentVersionCode = appBuildInfo.versionCode

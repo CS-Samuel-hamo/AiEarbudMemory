@@ -51,6 +51,24 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
             blocksCommercial = true
         ),
         ReleaseReadinessItem(
+            title = "Signed Beta 安装",
+            status = if (signedReleaseCandidate) {
+                ReleaseReadinessStatus.Pass
+            } else {
+                ReleaseReadinessStatus.Block
+            },
+            detail = when {
+                signedReleaseCandidate ->
+                    "当前运行的是 ${appBuildInfo.displayLabel()} signed release candidate；可继续真机 Beta 脚本。"
+                appBuildInfo.isReleaseBuild ->
+                    "当前是 release 构建但未检测到签名配置；不要发给真实 Beta 测试者。"
+                else ->
+                    "当前运行的是 ${appBuildInfo.displayLabel()} debug/旧测试包；先安装 signed beta，并用 verify_signed_beta_install.ps1 核对 APK SHA。"
+            },
+            blocksBeta = true,
+            blocksCommercial = false
+        ),
+        ReleaseReadinessItem(
             title = "Provider 路线",
             status = when {
                 providerGuide.readyForRealProviderTest -> ReleaseReadinessStatus.Pass
