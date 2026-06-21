@@ -598,3 +598,15 @@ Install:
 ```powershell
 .\tools\android\install_debug_apk.ps1
 ```
+
+Install a signed Beta candidate:
+
+```powershell
+.\tools\android\install_signed_beta_apk.ps1 `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+```
+
+The signed Beta installer must verify release signing, configured license public
+key, tests_run, `SIGNED_BETA_CANDIDATE`, and APK SHA256 before installing. It
+must not uninstall a mismatched debug build unless `-AllowDataLossUninstall` is
+explicitly passed.

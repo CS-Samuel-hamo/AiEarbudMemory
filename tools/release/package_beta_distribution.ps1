@@ -189,7 +189,7 @@ $handout = @(
     "",
     "Tester flow:",
     "",
-    "1. Install this exact APK and confirm the SHA256 if the file was transferred.",
+    "1. Install this exact APK with tools/android/install_signed_beta_apk.ps1 and confirm the SHA256 if the file was transferred.",
     "2. Open Settings and run provider checks, or keep MOCK_MODE for offline workflow testing.",
     "3. Create a real learning domain.",
     "4. Run at least three conversation turns.",

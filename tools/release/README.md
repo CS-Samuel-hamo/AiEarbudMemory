@@ -229,6 +229,19 @@ Use `-CopyApk` only when you intentionally want the APK copied into the
 generated handoff folder. The default keeps the large APK in the Gradle output
 directory and records its path plus SHA256.
 
+Install a signed Beta APK on a connected phone with:
+
+```powershell
+.\tools\android\install_signed_beta_apk.ps1 `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+```
+
+The installer verifies the signed release report, tests flag, license public
+key flag, distribution classification, and APK SHA256 before calling ADB. If a
+debug build with a different signing key is already installed, it does not
+uninstall automatically. Export or back up phone data first, then rerun with
+`-AllowDataLossUninstall` only if deleting the old app data is acceptable.
+
 ## Store Review Pack
 
 Generate a human-review package for store listing, data safety, permissions,

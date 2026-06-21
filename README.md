@@ -316,7 +316,7 @@ privacy, support, and store-submission approval still require human review.
 
 Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.
 
-Install:
+Install debug APK:
 
 ```powershell
 .\tools\android\install_debug_apk.ps1
@@ -328,5 +328,17 @@ or:
 $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb install -r .\app\build\outputs\apk\debug\app-debug.apk
 ```
+
+Install signed Beta APK:
+
+```powershell
+.\tools\android\install_signed_beta_apk.ps1 `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+```
+
+If the phone already has a debug build, Android may reject the signed Beta
+because the signing certificates differ. The signed Beta installer will not
+uninstall automatically; export data first, then rerun with
+`-AllowDataLossUninstall` only if deleting old app-local data is acceptable.
 
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.
