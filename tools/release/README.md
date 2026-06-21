@@ -274,8 +274,10 @@ exists but `run-as` can read the old debug install, it falls back to a raw Room
 database `.tar` backup. Treat that `.tar` as migration safety evidence, not as a
 user-facing JSON import.
 
-After installing, verify that the phone is running the signed Beta from the
-distribution manifest:
+After a real install, `install_signed_beta_apk.ps1` automatically verifies that
+the phone is running the signed Beta from the distribution manifest. You can
+still re-run the verifier later, or use it when the APK was installed by another
+route:
 
 ```powershell
 .\tools\android\verify_signed_beta_install.ps1 `

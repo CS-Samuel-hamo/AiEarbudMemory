@@ -10,7 +10,8 @@ param(
     [switch]$AllowDataLossUninstall,
     [switch]$SkipBackupEvidenceCheck,
     [switch]$NoLaunch,
-    [switch]$ShowLogs
+    [switch]$ShowLogs,
+    [switch]$SkipPostInstallVerify
 )
 
 $ErrorActionPreference = "Stop"
@@ -575,12 +576,49 @@ if ($install.ExitCode -ne 0) {
     Write-Host $install.Output
 }
 
+$launchedByInstaller = $false
 if (-not $NoLaunch) {
     Write-Host "Starting AiEarbudMemory"
     $start = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "am", "start", "-n", "com.aiearbudmemory/.MainActivity")
     Write-Host $start.Output
     if ($start.ExitCode -ne 0) {
         throw "adb start failed with exit code $($start.ExitCode)"
+    }
+    $launchedByInstaller = $true
+}
+
+if ($SkipPostInstallVerify) {
+    Write-Warning "SkipPostInstallVerify is set. Phone package verification was not run."
+} else {
+    $verifyScript = Join-Path $repoRoot "tools\android\verify_signed_beta_install.ps1"
+    if (-not (Test-Path -LiteralPath $verifyScript)) {
+        throw "Post-install verifier not found: $verifyScript"
+    }
+
+    $verifyArgs = @(
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        $verifyScript,
+        "-DistributionManifestPath",
+        $DistributionManifestPath,
+        "-Serial",
+        $Serial
+    )
+    if ($launchedByInstaller -or $NoLaunch) {
+        $verifyArgs += "-NoLaunch"
+    }
+    if ($ShowLogs) {
+        $verifyArgs += "-ShowLogs"
+    }
+
+    Write-Host ""
+    Write-Host "Running post-install signed Beta verification"
+    & powershell.exe @verifyArgs
+    $verifyExitCode = $LASTEXITCODE
+    if ($verifyExitCode -ne 0) {
+        throw "Post-install signed Beta verification failed with exit code $verifyExitCode"
     }
 }
 

@@ -653,4 +653,7 @@ installed `base.apk` SHA256 with the distribution manifest when Android allows
 it, compare installed versionName/versionCode with the distribution manifest,
 record package version/signing metadata, optionally launch `MainActivity`, and
 write a phone verification report. It must not install, uninstall, clear app
-data, or mutate user data.
+data, or mutate user data. The signed Beta installer must run this verification
+automatically after a successful real install unless the operator explicitly
+passes `-SkipPostInstallVerify`; `-CheckOnly` must remain non-mutating and must
+not run post-install verification.

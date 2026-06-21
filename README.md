@@ -368,8 +368,9 @@ the collector falls back to a raw Room database `.tar` evidence file. This is
 acceptable as migration safety evidence, but JSON remains the preferred
 user-readable backup.
 
-After installing the signed Beta, verify the phone package against the
-distribution manifest:
+After a real install, the signed Beta installer automatically runs the phone
+verification helper against the distribution manifest. You can still re-run the
+same verifier later, or use it when an APK was installed by another route:
 
 ```powershell
 .\tools\android\verify_signed_beta_install.ps1 `
