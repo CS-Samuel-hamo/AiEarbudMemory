@@ -3,10 +3,12 @@ param(
     [string]$ReleaseReportPath = "app\build\outputs\release_candidate\release_candidate_report.txt",
     [string]$DistributionManifestPath,
     [string]$PreflightReportPath = "",
+    [string]$BackupEvidencePath = "",
     [string]$Serial = "",
     [switch]$CheckOnly,
     [switch]$AllowKeepDataUninstall,
     [switch]$AllowDataLossUninstall,
+    [switch]$SkipBackupEvidenceCheck,
     [switch]$NoLaunch,
     [switch]$ShowLogs
 )
@@ -141,6 +143,45 @@ function Resolve-PreflightReportPath($Path, $RepoRoot) {
     return (Join-Path $RepoRoot $Path)
 }
 
+function Resolve-UserPath($Path, $RepoRoot) {
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return [System.IO.Path]::GetFullPath($Path)
+    }
+    return [System.IO.Path]::GetFullPath((Join-Path $RepoRoot $Path))
+}
+
+function Confirm-BackupEvidence {
+    param(
+        [string]$Path,
+        [string]$RepoRoot,
+        [switch]$SkipCheck
+    )
+
+    if ($SkipCheck) {
+        Write-Warning "SkipBackupEvidenceCheck is set. Continuing without a machine-checkable backup file."
+        return ""
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        throw "A backup evidence file is required before uninstall-based signature migration. Export/copy a backup to this computer and pass -BackupEvidencePath, or explicitly pass -SkipBackupEvidenceCheck."
+    }
+
+    $resolvedPath = Resolve-UserPath -Path $Path -RepoRoot $RepoRoot
+    if (-not (Test-Path -LiteralPath $resolvedPath)) {
+        throw "Backup evidence file does not exist: $resolvedPath"
+    }
+
+    $item = Get-Item -LiteralPath $resolvedPath
+    if ($item.PSIsContainer) {
+        throw "Backup evidence path must be a file, not a directory: $resolvedPath"
+    }
+    if ($item.Length -le 0) {
+        throw "Backup evidence file is empty: $resolvedPath"
+    }
+
+    return $item.FullName
+}
+
 function Add-ReportLine($Lines, $Text) {
     [void]$Lines.Add($Text)
 }
@@ -193,6 +234,7 @@ function Write-PreflightReport {
     Add-ReportLine $lines "[recommendation]"
     Add-ReportLine $lines "normal_install_may_fail_if_signing_differs=True"
     Add-ReportLine $lines "safe_next_step=export_or_back_up_old_app_data_before_signature_migration"
+    Add-ReportLine $lines "backup_evidence_required_before_uninstall_migration=True"
     Add-ReportLine $lines "keep_data_migration_flag=-AllowKeepDataUninstall"
     Add-ReportLine $lines "data_loss_migration_flag=-AllowDataLossUninstall"
     Add-ReportLine $lines "no_install_or_uninstall_attempted=True"
@@ -291,6 +333,17 @@ Write-Host "Size: $sizeMb MB"
 Write-Host "SHA256: $hash"
 $installedStatus = Get-InstalledPackageStatus -Adb $adb -Serial $Serial
 Write-InstalledPackageStatus -Status $installedStatus
+
+$backupEvidence = ""
+if (-not $CheckOnly -and ($AllowKeepDataUninstall -or $AllowDataLossUninstall) -and $installedStatus.Present) {
+    $backupEvidence = Confirm-BackupEvidence `
+        -Path $BackupEvidencePath `
+        -RepoRoot $repoRoot `
+        -SkipCheck:$SkipBackupEvidenceCheck
+    if (-not [string]::IsNullOrWhiteSpace($backupEvidence)) {
+        Write-Host "Backup evidence: $backupEvidence"
+    }
+}
 
 if ($CheckOnly) {
     $preflightReport = Write-PreflightReport `

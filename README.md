@@ -344,7 +344,9 @@ phone preflight report under
 `app\build\outputs\beta_phone_preflight\<timestamp>\install_preflight_report.txt`
 unless `-PreflightReportPath` is supplied. Export data from the old app,
 then try `-AllowKeepDataUninstall` to ask Android to keep app data while
-replacing the signing lineage. Use `-AllowDataLossUninstall` only if deleting
-old app-local data is acceptable.
+replacing the signing lineage. Uninstall-based migration requires either
+`-BackupEvidencePath "D:\path\to\backup-or-export-file"` or the explicit
+`-SkipBackupEvidenceCheck` override. Use `-AllowDataLossUninstall` only if
+deleting old app-local data is acceptable.
 
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.

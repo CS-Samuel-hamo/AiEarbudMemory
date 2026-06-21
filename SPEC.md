@@ -615,4 +615,7 @@ phone preflight report to
 by default. It must not uninstall a mismatched debug build unless
 `-AllowKeepDataUninstall` or `-AllowDataLossUninstall` is explicitly passed.
 `-AllowKeepDataUninstall` uses Android's keep-data uninstall path;
-`-AllowDataLossUninstall` deletes old app-local data.
+`-AllowDataLossUninstall` deletes old app-local data. Any uninstall-based
+migration while an old package is present must require a non-empty
+`-BackupEvidencePath` file unless `-SkipBackupEvidenceCheck` is explicitly
+passed.
