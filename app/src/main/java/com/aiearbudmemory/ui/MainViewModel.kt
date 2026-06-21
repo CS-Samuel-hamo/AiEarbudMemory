@@ -3188,6 +3188,16 @@ class MainViewModel(
                 "${item.title}=${item.status.label} beta_block=${item.blocksBeta} commercial_block=${item.blocksCommercial} detail=${item.detail.redactedForExport()}"
             )
         }
+        appendLine()
+        appendLine("[store_compliance]")
+        appendLine("ready=${report.storeComplianceReport.readyForCommercial}")
+        appendLine("covered=${report.storeComplianceReport.readyCount}/${report.storeComplianceReport.requiredCount}")
+        appendLine("blocking=${report.storeComplianceReport.blockingCount}")
+        report.storeComplianceReport.items.forEach { item ->
+            appendLine(
+                "${item.id}=${item.status.label} commercial_block=${item.blocksCommercial} title=${item.title.redactedForExport()} detail=${item.detail.redactedForExport()}"
+            )
+        }
     }
 
     private fun StringBuilder.appendBetaTestScript(state: MainUiState) {

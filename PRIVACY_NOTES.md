@@ -241,6 +241,12 @@ Free/Pro:
 - no account required for local use
 - no subscription required to access local data
 
+Store compliance:
+
+- The app may show a structured store/legal checklist for release readiness.
+- Checklist "ready" items mean product support exists, not that legal counsel or app-store review has approved the claim.
+- Permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process require human review before commercial launch.
+
 Plus later:
 
 - cloud sync and backup must be opt-in

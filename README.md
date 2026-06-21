@@ -95,7 +95,8 @@ Implemented:
 - Settings includes an LLM self-test button that saves the draft configuration, runs the same provider route used by conversations, and clearly distinguishes Mock success from real API success or failure.
 - Settings includes a Web Search self-test button that saves the draft configuration, runs the same search provider route used by conversations, and reports source count plus cross-check status.
 - Settings includes a Beta readiness panel that separates what can be tested now, what blocks commercial release, provider self-test status, the recommended tester script, and the manual beta problem-report export path.
-- Settings includes a release hardening checklist that distinguishes local Beta readiness from formal commercial-release blockers such as payment/licensing, release signing, legal review, and crash monitoring.
+- Settings includes a release hardening checklist that distinguishes local Beta readiness from formal commercial-release blockers such as payment/licensing, release signing, legal review, store compliance, and crash monitoring.
+- Settings shows a store compliance checklist for privacy disclosure, data export/delete, key storage, permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process.
 - Settings includes a real-phone Beta test script with one-tap step actions plus pass/fail marking for provider, domain, voice, conversation, summary, memory, artifact, export, and continue-last.
 - Settings advanced diagnostics can export and clear local crash reports captured by the app-level uncaught-exception handler; crash summaries include the current build/version and current-version crash count.
 - Settings includes a local Beta metrics panel for first-output progress, generated/exported artifacts, continue-last usage, provider self-test pass/fail counts, and voice success/problem counts.
@@ -106,7 +107,7 @@ Implemented:
 - Advanced diagnostics can be exported manually from Settings; diagnostics redact common API key, token, and bearer-secret patterns.
 - Beta problem reports can be exported manually with redacted diagnostics, triage hints, recent turns, audio/provider/RAG state, and reproduction prompts for testers.
 - Beta problem reports and diagnostics include the first-loop completion report, so testers can show exactly where the learning workflow stalled.
-- Beta problem reports and diagnostics include the release hardening checklist, so tester feedback can be separated from formal launch blockers.
+- Beta problem reports and diagnostics include the release hardening checklist and store compliance checklist, so tester feedback can be separated from formal launch blockers.
 - Beta problem reports and diagnostics include the real-phone Beta script status and any step-level pass/fail markers.
 - Beta problem reports and diagnostics include a versioned local crash summary when crash reports exist, so current-version crashes can block Beta readiness before more testers receive the build.
 - Beta problem reports and diagnostics include local commercial-validation signals for Pro and Plus interest.

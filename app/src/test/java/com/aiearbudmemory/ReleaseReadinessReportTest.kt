@@ -129,6 +129,11 @@ class ReleaseReadinessReportTest {
             ReleaseReadinessStatus.Block,
             report.items.first { it.title == "商店合规与法务" }.status
         )
+        assertFalse(report.storeComplianceReport.readyForCommercial)
+        assertTrue(report.storeComplianceReport.blockingCount > 0)
+        assertTrue(
+            report.items.first { it.title == "商店合规与法务" }.detail.contains("商店合规清单")
+        )
         assertEquals(
             ReleaseReadinessStatus.Block,
             report.items.first { it.title == "崩溃率监控" }.status

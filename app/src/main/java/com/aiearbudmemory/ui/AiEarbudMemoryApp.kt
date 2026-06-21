@@ -61,6 +61,8 @@ import com.aiearbudmemory.license.ArtifactExportPolicy
 import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.license.LicenseState
 import com.aiearbudmemory.providers.effectiveSttProviderName
+import com.aiearbudmemory.release.StoreComplianceItem
+import com.aiearbudmemory.release.StoreComplianceStatus
 import com.aiearbudmemory.settings.ProviderSettings
 import com.aiearbudmemory.materials.DocumentMaterialReader
 import java.util.Locale
@@ -1345,6 +1347,16 @@ private fun BetaReadinessPanel(state: MainUiState, viewModel: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
+            Text("商店合规清单", fontWeight = FontWeight.SemiBold)
+            InlineMetricRow(
+                items = listOf(
+                    "已覆盖" to "${releaseReport.storeComplianceReport.readyCount}/${releaseReport.storeComplianceReport.requiredCount}",
+                    "缺口" to "${releaseReport.storeComplianceReport.blockingCount}"
+                )
+            )
+            releaseReport.storeComplianceReport.items.forEach { item ->
+                StoreComplianceItemRow(item)
+            }
 
             BetaGateRow(
                 title = "可发给测试用户",
@@ -1506,6 +1518,30 @@ private fun ReleaseReadinessItemRow(item: ReleaseReadinessItem) {
         ReleaseReadinessStatus.Pass -> MaterialTheme.colorScheme.primary
         ReleaseReadinessStatus.Warn -> MaterialTheme.colorScheme.tertiary
         ReleaseReadinessStatus.Block -> MaterialTheme.colorScheme.error
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(item.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            Text(item.status.label, color = color, style = MaterialTheme.typography.labelMedium)
+        }
+        Text(
+            item.detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun StoreComplianceItemRow(item: StoreComplianceItem) {
+    val color = when (item.status) {
+        StoreComplianceStatus.Ready -> MaterialTheme.colorScheme.primary
+        StoreComplianceStatus.ReviewNeeded -> MaterialTheme.colorScheme.tertiary
+        StoreComplianceStatus.Missing -> MaterialTheme.colorScheme.error
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(

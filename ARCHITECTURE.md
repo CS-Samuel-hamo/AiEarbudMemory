@@ -279,6 +279,7 @@ The code architecture should keep Pro local features independent from Plus cloud
 The license state should keep `tier` separate from `activationSource`: `tier=Pro` controls local feature limits, while production readiness is satisfied only by commercial sources such as app-store purchase validation or signed licenses.
 The build channel should also be explicit: `AppBuildInfo` separates debug, unsigned release, and signed release-candidate builds. Release signing credentials must come from local environment variables or Gradle properties, not source control.
 Crash reporting is local-first for Beta: reports stay on device, summaries are versioned, and current-version crashes block Beta readiness; formal commercial release still needs a production crash-free metric source if telemetry is introduced.
+Store compliance is a separate release gate: product-covered privacy/export/key-storage items can pass, but permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process stay blocked until human legal/store review is complete.
 
 ## Failure Boundaries
 

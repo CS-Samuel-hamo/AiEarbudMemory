@@ -1,5 +1,8 @@
 package com.aiearbudmemory.ui
 
+import com.aiearbudmemory.release.StoreComplianceChecklist
+import com.aiearbudmemory.release.StoreComplianceReport
+
 enum class ReleaseReadinessStatus(val label: String) {
     Pass("通过"),
     Warn("提醒"),
@@ -19,7 +22,8 @@ data class ReleaseReadinessReport(
     val commercialReady: Boolean,
     val headline: String,
     val nextAction: String,
-    val items: List<ReleaseReadinessItem>
+    val items: List<ReleaseReadinessItem>,
+    val storeComplianceReport: StoreComplianceReport
 )
 
 internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
@@ -32,6 +36,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
     val commercialLicenseReady = licenseState.isCommercialReleaseLicense
     val signedReleaseCandidate = appBuildInfo.isSignedReleaseCandidate
     val currentVersionCrashes = crashReportSummary.currentVersionCrashCount
+    val storeComplianceReport = StoreComplianceChecklist.evaluate(providerSettings, licenseState)
 
     val items = listOf(
         ReleaseReadinessItem(
@@ -142,8 +147,18 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
         ),
         ReleaseReadinessItem(
             title = "商店合规与法务",
-            status = ReleaseReadinessStatus.Block,
-            detail = "正式上架前仍需完成隐私政策、权限说明、应用商店素材、第三方模型/TTS 授权和销售条款审查。",
+            status = if (storeComplianceReport.readyForCommercial) {
+                ReleaseReadinessStatus.Pass
+            } else {
+                ReleaseReadinessStatus.Block
+            },
+            detail = buildString {
+                append(storeComplianceReport.summary())
+                storeComplianceReport.blockingSummary().takeIf { it.isNotBlank() }?.let {
+                    append(" 主要缺口：")
+                    append(it)
+                }
+            },
             blocksBeta = false,
             blocksCommercial = true
         ),
@@ -179,6 +194,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
             else -> "本机 Beta 试测闭环未完成"
         },
         nextAction = nextAction,
-        items = items
+        items = items,
+        storeComplianceReport = storeComplianceReport
     )
 }
