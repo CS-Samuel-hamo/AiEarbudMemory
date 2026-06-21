@@ -153,6 +153,7 @@ Offline license tooling:
 
 - `tools/license/LicenseTool.java` generates P-256 signing keys, issues signed Pro license tokens, and verifies tokens with the public key.
 - `tools/license/test_license_tool.ps1` compiles the tool in a temp directory and runs a generate/issue/verify self-test.
+- `tools/release/issue_beta_license.ps1` safely issues per-tester signed Pro tokens from the repository-external release secrets directory, verifies each token, writes a manifest and handoff, and rejects direct personal identifiers in license subjects.
 - Generated private keys and license tokens are ignored by git; keep production key material outside this workspace.
 
 ## Provider Settings
@@ -239,6 +240,12 @@ Beta tester handoff:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
+```
+
+Beta Pro license handoff:
+
+```powershell
+.\tools\release\issue_beta_license.ps1 -SecretsDir "D:\secure\aiearbudmemory-release" -Subject "beta-001" -ValidDays 365
 ```
 
 The default handoff requires a signed build, configured license public key, `tests_run=True`, a clean release build source, and a current git commit that matches the release-candidate report.

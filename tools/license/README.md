@@ -39,6 +39,19 @@ $env:AEM_LICENSE_PUBLIC_KEY_BASE64=(Get-Content "$out\public_base64.txt" -Raw).T
 
 ## Issue A Pro License
 
+For normal Beta/Pro handoff, prefer the release wrapper because it refuses repo
+outputs, enforces non-sensitive tester labels, verifies the token, and writes a
+handoff:
+
+```powershell
+.\tools\release\issue_beta_license.ps1 `
+  -SecretsDir "D:\secure\aiearbudmemory-release" `
+  -Subject "beta-001" `
+  -ValidDays 365
+```
+
+Low-level manual command:
+
 ```powershell
 java -cp "$out\classes" LicenseTool issue `
   --private-key "$out\private.pem" `

@@ -454,7 +454,7 @@ Required coverage:
 - Release readiness report distinguishes Beta blockers from commercial-release blockers.
 - License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
 - Signed license activation verifies an offline `AEM-LICENSE-v1.<payload>.<signature>` token with the configured public key, never stores raw tokens, and records `SignedLicense` only after signature, product, tier, license id, and validity-window checks pass.
-- Offline license tooling must generate P-256 keypairs, issue signed Pro tokens, verify tokens with the public key, and keep generated private keys/tokens out of git.
+- Offline license tooling must generate P-256 keypairs, issue signed Pro tokens, verify tokens with the public key, keep generated private keys/tokens out of git, and provide a safe Beta license handoff script that refuses repository outputs and direct personal identifiers in tester labels.
 - Build readiness distinguishes debug, unsigned release, and signed release candidate builds. Debug APKs and unsigned release builds must remain blocked for formal commercial release.
 - Store compliance readiness is a structured release gate covering privacy disclosure, data export/delete, key storage, permission declarations, Provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
@@ -515,6 +515,12 @@ Beta distribution handoff must also be explicit and must include a manifest and 
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
+```
+
+Beta Pro license handoff must use non-sensitive tester labels and repository-external output:
+
+```powershell
+.\tools\release\issue_beta_license.ps1 -SecretsDir "D:\secure\aiearbudmemory-release" -Subject "beta-001" -ValidDays 365
 ```
 
 Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:

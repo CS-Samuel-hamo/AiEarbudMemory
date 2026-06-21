@@ -22,6 +22,28 @@ The bootstrap script generates:
 
 Keep the entire output directory outside the repository and backup it securely.
 
+## Issue A Beta Pro License
+
+Use non-sensitive tester labels such as `beta-001`; do not use names, emails,
+phone numbers, payment ids, or API keys in license subjects.
+
+```powershell
+.\tools\release\issue_beta_license.ps1 `
+  -SecretsDir "D:\secure\aiearbudmemory-release" `
+  -Subject "beta-001" `
+  -ValidDays 365
+```
+
+The license issuer writes, outside the repository:
+
+- `<license-id>.license` containing the signed Pro token
+- `<license-id>.manifest.txt` with non-secret issuance metadata and token SHA256
+- `<license-id>.handoff.md` with tester activation instructions
+
+The script verifies the token with the matching public key before writing the
+handoff as complete. Existing license files are not overwritten unless `-Force`
+is passed.
+
 ```powershell
 $env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'
