@@ -141,6 +141,8 @@ Current local beta licensing:
 
 - Free is the default.
 - Pro can be activated locally for beta testing with a development activation code.
+- The current local code path records its activation source as `LocalBetaCode`; it unlocks local Pro limits for beta validation but does not satisfy formal commercial-release readiness.
+- Formal commercial readiness requires a production source such as app-store purchase validation, a signed license, or server-side license validation.
 - The current local code path is a product-validation scaffold, not a final anti-tamper licensing system.
 - Formal release can replace `LicenseRepository` with app-store purchase, signed license files, or server validation without changing the core local learning workflow.
 

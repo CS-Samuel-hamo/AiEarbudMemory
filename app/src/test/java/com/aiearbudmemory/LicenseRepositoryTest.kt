@@ -1,6 +1,7 @@
 package com.aiearbudmemory
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.aiearbudmemory.license.LicenseActivationSource
 import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.license.LicenseRepository
 import com.aiearbudmemory.license.LicenseTier
@@ -26,6 +27,8 @@ class LicenseRepositoryTest {
 
         assertEquals(LicenseTier.Free, state.tier)
         assertFalse(state.isPro)
+        assertEquals(LicenseActivationSource.None, state.activationSource)
+        assertFalse(state.isCommercialReleaseLicense)
     }
 
     @Test
@@ -52,6 +55,8 @@ class LicenseRepositoryTest {
         assertTrue(result.success)
         assertEquals(LicenseTier.Pro, saved.tier)
         assertTrue(saved.isPro)
+        assertEquals(LicenseActivationSource.LocalBetaCode, saved.activationSource)
+        assertFalse(saved.isCommercialReleaseLicense)
         assertEquals(1234L, saved.activatedAt)
         assertTrue(saved.activationFingerprint.isNotBlank())
         assertFalse(saved.activationFingerprint.contains("AEM-PRO-LOCAL-2026"))
@@ -65,7 +70,9 @@ class LicenseRepositoryTest {
         val reset = repository.resetToFree()
 
         assertEquals(LicenseTier.Free, reset.tier)
+        assertEquals(LicenseActivationSource.None, reset.activationSource)
         assertEquals(LicenseTier.Free, repository.snapshot().tier)
+        assertEquals(LicenseActivationSource.None, repository.snapshot().activationSource)
     }
 
     @Test

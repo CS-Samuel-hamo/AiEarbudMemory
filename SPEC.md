@@ -452,6 +452,7 @@ Required coverage:
 - LLM self-test distinguishes Mock mode from real OpenAI-compatible API success/failure and redacts secrets in reports.
 - Web Search self-test distinguishes Mock mode from real provider success/failure, reports source/cross-check status, and redacts secrets in reports.
 - Release readiness report distinguishes Beta blockers from commercial-release blockers.
+- License readiness distinguishes local Pro unlocking from formal commercial authorization: `LocalBetaCode` may unlock beta Pro limits, but only production purchase or signed-license sources can satisfy the production payment/license item.
 - Real-phone Beta script records step-level pass/fail events and includes them in diagnostics/problem reports.
 - Local crash reporter stores recent uncaught exceptions on device, supports user-initiated export, and redacts common API key/token patterns.
 - Commercial-validation signals are stored as local beta events and exported only through user-initiated reports.

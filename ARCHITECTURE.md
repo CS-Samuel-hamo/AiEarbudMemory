@@ -267,6 +267,7 @@ Pro:
 
 - unlock local scale
 - no recurring model-cost promise
+- local Beta activation unlocks Pro limits but is not a production commerce proof
 
 Plus:
 
@@ -275,6 +276,7 @@ Plus:
 - must not lock local data
 
 The code architecture should keep Pro local features independent from Plus cloud services.
+The license state should keep `tier` separate from `activationSource`: `tier=Pro` controls local feature limits, while production readiness is satisfied only by commercial sources such as app-store purchase validation or signed licenses.
 
 ## Failure Boundaries
 

@@ -19,17 +19,42 @@ enum class LicenseTier(val label: String) {
     Pro("Pro")
 }
 
+enum class LicenseActivationSource(val label: String) {
+    None("未激活"),
+    LocalBetaCode("本地 Beta 授权码"),
+    ProductionPurchase("生产支付授权"),
+    SignedLicense("签名授权文件"),
+    Unknown("未知 Pro 来源")
+}
+
 data class LicenseState(
     val tier: LicenseTier = LicenseTier.Free,
     val activatedAt: Long? = null,
     val activationFingerprint: String = "",
-    val activationLabel: String = ""
+    val activationLabel: String = "",
+    val activationSource: LicenseActivationSource = LicenseActivationSource.None
 ) {
     val isPro: Boolean
         get() = tier == LicenseTier.Pro
 
+    val isCommercialReleaseLicense: Boolean
+        get() = isPro && activationSource in COMMERCIAL_RELEASE_SOURCES
+
     fun displayName(): String =
-        if (isPro) "Pro 买断版" else "Free 体验版"
+        when {
+            !isPro -> "Free 体验版"
+            activationSource == LicenseActivationSource.LocalBetaCode -> "Pro 本地 Beta"
+            activationSource == LicenseActivationSource.ProductionPurchase -> "Pro 正式购买"
+            activationSource == LicenseActivationSource.SignedLicense -> "Pro 签名授权"
+            else -> "Pro（来源未验证）"
+        }
+
+    companion object {
+        private val COMMERCIAL_RELEASE_SOURCES = setOf(
+            LicenseActivationSource.ProductionPurchase,
+            LicenseActivationSource.SignedLicense
+        )
+    }
 }
 
 data class LicenseActivationResult(
@@ -65,6 +90,7 @@ class LicenseRepository {
     private val activatedAtKey = longPreferencesKey("activated_at")
     private val activationFingerprintKey = stringPreferencesKey("activation_fingerprint")
     private val activationLabelKey = stringPreferencesKey("activation_label")
+    private val activationSourceKey = stringPreferencesKey("activation_source")
 
     val licenseState: Flow<LicenseState>
         get() = dataStore.data.map { preferences -> preferences.toLicenseState() }
@@ -86,13 +112,15 @@ class LicenseRepository {
             tier = LicenseTier.Pro,
             activatedAt = clock(),
             activationFingerprint = normalized.sha256().take(16),
-            activationLabel = "Local beta Pro"
+            activationLabel = "Local beta Pro",
+            activationSource = LicenseActivationSource.LocalBetaCode
         )
         dataStore.edit { preferences ->
             preferences[tierKey] = LicenseTier.Pro.name
             preferences[activatedAtKey] = activated.activatedAt ?: 0L
             preferences[activationFingerprintKey] = activated.activationFingerprint
             preferences[activationLabelKey] = activated.activationLabel
+            preferences[activationSourceKey] = activated.activationSource.name
         }
         return LicenseActivationResult(
             success = true,
@@ -108,6 +136,7 @@ class LicenseRepository {
             preferences.remove(activatedAtKey)
             preferences.remove(activationFingerprintKey)
             preferences.remove(activationLabelKey)
+            preferences.remove(activationSourceKey)
         }
         return free
     }
@@ -117,12 +146,37 @@ class LicenseRepository {
             LicenseTier.Pro.name -> LicenseTier.Pro
             else -> LicenseTier.Free
         }
+        val activationLabel = this[activationLabelKey].orEmpty()
+        val activationSource = parseActivationSource(
+            stored = this[activationSourceKey],
+            tier = tier,
+            activationLabel = activationLabel
+        )
         return LicenseState(
             tier = tier,
             activatedAt = this[activatedAtKey]?.takeIf { it > 0L },
             activationFingerprint = this[activationFingerprintKey].orEmpty(),
-            activationLabel = this[activationLabelKey].orEmpty()
+            activationLabel = activationLabel,
+            activationSource = activationSource
         )
+    }
+
+    private fun parseActivationSource(
+        stored: String?,
+        tier: LicenseTier,
+        activationLabel: String
+    ): LicenseActivationSource {
+        if (tier == LicenseTier.Free) return LicenseActivationSource.None
+        stored?.let {
+            LicenseActivationSource.entries.firstOrNull { source -> source.name == it }?.let { source ->
+                return source
+            }
+        }
+        return if (activationLabel.equals("Local beta Pro", ignoreCase = true)) {
+            LicenseActivationSource.LocalBetaCode
+        } else {
+            LicenseActivationSource.Unknown
+        }
     }
 
     private fun isValidBetaProCode(code: String): Boolean =

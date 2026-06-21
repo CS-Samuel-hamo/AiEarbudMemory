@@ -6,6 +6,9 @@ import com.aiearbudmemory.data.MemoryCardEntity
 import com.aiearbudmemory.data.OutputArtifactEntity
 import com.aiearbudmemory.data.SessionSummaryEntity
 import com.aiearbudmemory.data.TurnEntity
+import com.aiearbudmemory.license.LicenseActivationSource
+import com.aiearbudmemory.license.LicenseState
+import com.aiearbudmemory.license.LicenseTier
 import com.aiearbudmemory.settings.ProviderSettings
 import com.aiearbudmemory.ui.MainUiState
 import com.aiearbudmemory.ui.ReleaseReadinessStatus
@@ -40,6 +43,49 @@ class ReleaseReadinessReportTest {
         assertEquals(
             ReleaseReadinessStatus.Block,
             report.items.first { it.title == "生产支付/授权" }.status
+        )
+    }
+
+    @Test
+    fun localBetaProUnlockStillBlocksProductionPaymentReadiness() {
+        val report = completeLoopState(
+            licenseState = LicenseState(
+                tier = LicenseTier.Pro,
+                activatedAt = 1234L,
+                activationFingerprint = "fingerprint",
+                activationLabel = "Local beta Pro",
+                activationSource = LicenseActivationSource.LocalBetaCode
+            )
+        ).releaseReadinessReport()
+
+        val paymentItem = report.items.first { it.title == "生产支付/授权" }
+        assertTrue(report.betaReady)
+        assertFalse(report.commercialReady)
+        assertEquals(ReleaseReadinessStatus.Block, paymentItem.status)
+        assertTrue(paymentItem.detail.contains("本地 Beta"))
+        assertTrue(paymentItem.detail.contains("正式销售"))
+    }
+
+    @Test
+    fun productionLicenseSourceClearsPaymentItemButNotOtherCommercialBlockers() {
+        val report = completeLoopState(
+            licenseState = LicenseState(
+                tier = LicenseTier.Pro,
+                activatedAt = 1234L,
+                activationFingerprint = "fingerprint",
+                activationLabel = "Store purchase",
+                activationSource = LicenseActivationSource.ProductionPurchase
+            )
+        ).releaseReadinessReport()
+
+        val paymentItem = report.items.first { it.title == "生产支付/授权" }
+        assertTrue(report.betaReady)
+        assertFalse(report.commercialReady)
+        assertEquals(ReleaseReadinessStatus.Pass, paymentItem.status)
+        assertTrue(paymentItem.detail.contains("生产级授权来源"))
+        assertEquals(
+            ReleaseReadinessStatus.Block,
+            report.items.first { it.title == "发布签名与商店合规" }.status
         )
     }
 
@@ -93,7 +139,8 @@ class ReleaseReadinessReportTest {
     private fun completeLoopState(
         providerSettings: ProviderSettings = ProviderSettings(),
         mockMode: Boolean = providerSettings.mockMode,
-        includeVoiceInterrupt: Boolean = true
+        includeVoiceInterrupt: Boolean = true,
+        licenseState: LicenseState = LicenseState()
     ) = MainUiState(
         activeDomainId = DOMAIN_ID,
         domains = listOf(domain()),
@@ -108,7 +155,8 @@ class ReleaseReadinessReportTest {
         ).filterNotNull(),
         providerSettings = providerSettings,
         mockMode = mockMode,
-        providerConfigErrors = providerSettings.validationErrors()
+        providerConfigErrors = providerSettings.validationErrors(),
+        licenseState = licenseState
     )
 
     private fun domain() = DomainEntity(

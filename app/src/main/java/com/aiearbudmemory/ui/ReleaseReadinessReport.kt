@@ -29,6 +29,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
     val providerGuide = providerVerificationGuide()
     val providerReadyForBeta = providerSettings.mockMode || providerGuide.readyForRealProviderTest
     val prototypeTts = providerSettings.usesPrototypePiperTts()
+    val commercialLicenseReady = licenseState.isCommercialReleaseLicense
 
     val items = listOf(
         ReleaseReadinessItem(
@@ -103,8 +104,19 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
         ),
         ReleaseReadinessItem(
             title = "生产支付/授权",
-            status = ReleaseReadinessStatus.Block,
-            detail = "当前只有本地 Beta Pro 激活码；正式销售仍需商店支付、签名 license 或服务端校验方案。",
+            status = if (commercialLicenseReady) {
+                ReleaseReadinessStatus.Pass
+            } else {
+                ReleaseReadinessStatus.Block
+            },
+            detail = when {
+                commercialLicenseReady ->
+                    "已检测到生产级授权来源：${licenseState.activationSource.label}。仍需配合发布签名、法务和监控检查。"
+                licenseState.isPro ->
+                    "当前是 ${licenseState.displayName()}，只用于本地 Beta 测试和功能解锁；正式销售仍需商店支付、签名 license 或服务端校验方案。"
+                else ->
+                    "当前未激活 Pro；正式销售仍需商店支付、签名 license 或服务端校验方案。"
+            },
             blocksBeta = false,
             blocksCommercial = true
         ),
