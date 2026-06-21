@@ -1,0 +1,160 @@
+param(
+    [string]$TesterCohort = "first-10-testers",
+    [string]$Notes = "",
+    [string]$SupportEmail = "support@example.com",
+    [string]$PrivacyUrl = "TBD",
+    [string]$WebsiteUrl = "TBD",
+    [string]$LedgerDir,
+    [string]$TesterLabel,
+    [switch]$UnsignedValidation
+)
+
+$ErrorActionPreference = "Stop"
+
+function Resolve-RepoRoot {
+    $scriptDir = Split-Path -Parent $MyInvocation.ScriptName
+    return (Resolve-Path (Join-Path $scriptDir "..\..")).Path
+}
+
+function Latest-Directory($Path) {
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return $null
+    }
+    return Get-ChildItem -Path $Path -Directory |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+}
+
+function Read-KeyValueReport($Path) {
+    $values = @{}
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) {
+        return $values
+    }
+    foreach ($line in Get-Content -Path $Path -Encoding UTF8) {
+        $index = $line.IndexOf("=")
+        if ($index -gt 0) {
+            $key = $line.Substring(0, $index).Trim()
+            $value = $line.Substring($index + 1).Trim()
+            $values[$key] = $value
+        }
+    }
+    return $values
+}
+
+function Invoke-Step($Description, [scriptblock]$Block) {
+    Write-Host ""
+    Write-Host "== $Description =="
+    $global:LASTEXITCODE = 0
+    & $Block
+    if ($global:LASTEXITCODE -ne 0) {
+        throw "$Description failed with exit code $global:LASTEXITCODE"
+    }
+}
+
+$repoRoot = Resolve-RepoRoot
+Set-Location $repoRoot
+
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$runDir = Join-Path $repoRoot "app\build\outputs\beta_release_runs\$timestamp"
+New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+
+$releaseReportPath = Join-Path $repoRoot "app\build\outputs\release_candidate\release_candidate_report.txt"
+$buildArgs = @()
+$packageArgs = @(
+    "-TesterCohort", $TesterCohort,
+    "-Notes", $Notes
+)
+$preflightArgs = @()
+
+if ($UnsignedValidation) {
+    Write-Warning "UnsignedValidation is set. This run is internal pipeline validation only and must not be sent to external testers."
+    $buildArgs += "-AllowUnsigned"
+    $packageArgs += "-AllowUnsigned"
+    $preflightArgs += "-AllowUnsignedValidation"
+}
+
+Invoke-Step "Build release candidate" {
+    & .\tools\release\build_release_candidate.ps1 @buildArgs
+}
+
+Invoke-Step "Package beta distribution handoff" {
+    & .\tools\release\package_beta_distribution.ps1 @packageArgs
+}
+
+$latestDistribution = Latest-Directory (Join-Path $repoRoot "app\build\outputs\beta_distribution")
+if (-not $latestDistribution) {
+    throw "Could not find beta distribution output directory."
+}
+$distributionManifestPath = Join-Path $latestDistribution.FullName "distribution_manifest.txt"
+if (-not (Test-Path -LiteralPath $distributionManifestPath)) {
+    throw "Distribution manifest missing after packaging: $distributionManifestPath"
+}
+
+$storeReviewPackDir = Join-Path $repoRoot "app\build\outputs\store_review\$timestamp"
+Invoke-Step "Generate store review pack" {
+    & .\tools\release\generate_store_review_pack.ps1 `
+        -OutputDir $storeReviewPackDir `
+        -ReleaseReportPath $releaseReportPath `
+        -DistributionManifestPath $distributionManifestPath `
+        -SupportEmail $SupportEmail `
+        -PrivacyUrl $PrivacyUrl `
+        -WebsiteUrl $WebsiteUrl
+}
+
+Invoke-Step "Run release environment preflight" {
+    & .\tools\release\check_release_environment.ps1 `
+        @preflightArgs `
+        -ReleaseReportPath $releaseReportPath `
+        -DistributionManifestPath $distributionManifestPath `
+        -StoreReviewPackDir $storeReviewPackDir
+}
+
+$auditStatus = if ($UnsignedValidation) {
+    "skipped_unsigned_validation"
+} else {
+    $auditArgs = @(
+        "-ReleaseReportPath", $releaseReportPath,
+        "-DistributionManifestPath", $distributionManifestPath,
+        "-StoreReviewPackDir", $storeReviewPackDir
+    )
+    if (-not [string]::IsNullOrWhiteSpace($LedgerDir)) {
+        $auditArgs += @("-LedgerDir", $LedgerDir)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($TesterLabel)) {
+        $auditArgs += @("-TesterLabel", $TesterLabel)
+    }
+    Invoke-Step "Run beta release audit" {
+        & .\tools\release\audit_beta_release.ps1 @auditArgs
+    }
+    "completed"
+}
+
+$distribution = Read-KeyValueReport $distributionManifestPath
+$release = Read-KeyValueReport $releaseReportPath
+$runReportPath = Join-Path $runDir "beta_release_run_report.txt"
+$runReport = @(
+    "AiEarbudMemory beta release preparation report",
+    "generated_at=$(Get-Date -Format o)",
+    "unsigned_validation=$UnsignedValidation",
+    "tester_cohort=$TesterCohort",
+    "release_report=$releaseReportPath",
+    "release_git_commit=$($release["git_commit"])",
+    "release_tests_run=$($release["tests_run"])",
+    "release_signing_configured=$($release["release_signing_configured"])",
+    "license_public_key_configured=$($release["license_public_key_configured"])",
+    "distribution_manifest=$distributionManifestPath",
+    "distribution_classification=$($distribution["classification"])",
+    "distribution_apk_sha256=$($distribution["apk_sha256"])",
+    "store_review_pack=$storeReviewPackDir",
+    "audit_status=$auditStatus",
+    "notes=$Notes"
+) -join [Environment]::NewLine
+Set-Content -Path $runReportPath -Value $runReport -Encoding UTF8
+
+Write-Host ""
+Write-Host "Beta release preparation completed"
+Write-Host "Run report: $runReportPath"
+Write-Host "Release report: $releaseReportPath"
+Write-Host "Distribution manifest: $distributionManifestPath"
+Write-Host "Store review pack: $storeReviewPackDir"
+Write-Host "Audit status: $auditStatus"

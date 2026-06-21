@@ -79,6 +79,28 @@ Withdraw a distribution by appending a withdrawal event:
 
 ## Audit A Beta Release
 
+For the normal signed Beta path, prefer the orchestration entrypoint. It builds
+the release candidate, packages the tester handoff, generates the store-review
+pack, runs preflight, runs the signed Beta audit, and writes a run report:
+
+```powershell
+.\tools\release\prepare_beta_release.ps1 `
+  -TesterCohort "first-10-testers" `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001" `
+  -SupportEmail "beta-support@example.com" `
+  -PrivacyUrl "https://example.com/privacy" `
+  -WebsiteUrl "https://example.com/aiearbudmemory"
+```
+
+For internal unsigned pipeline validation only:
+
+```powershell
+.\tools\release\prepare_beta_release.ps1 `
+  -UnsignedValidation `
+  -TesterCohort "internal-pipeline"
+```
+
 Before building or packaging, run a local environment preflight. It reports
 missing signing variables, missing license public key, stale release reports,
 distribution classification, and required store-review files without printing
