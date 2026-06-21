@@ -504,6 +504,18 @@ Unsigned pipeline validation must be explicit:
 .\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
+Beta distribution handoff must also be explicit and must include a manifest and tester script:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
+```
+
+Unsigned handoff packages are allowed only for internal pipeline validation:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowUnsigned -TesterCohort "internal-pipeline"
+```
+
 Debug APK:
 
 ```text

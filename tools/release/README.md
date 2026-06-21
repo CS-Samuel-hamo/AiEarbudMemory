@@ -43,6 +43,30 @@ the Gradle release path and produce a local report.
 .\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
+## Beta Distribution Handoff
+
+After a release candidate build, create a tester handoff package:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
+```
+
+The handoff script writes:
+
+- `distribution_manifest.txt` with APK path, SHA256, size, git commit, signing
+  state, license public-key state, and release report path
+- `tester_handout.md` with the real-phone validation flow testers should run
+
+Unsigned builds are rejected by default. For internal pipeline validation only:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowUnsigned -TesterCohort "internal-pipeline"
+```
+
+Use `-CopyApk` only when you intentionally want the APK copied into the
+generated handoff folder. The default keeps the large APK in the Gradle output
+directory and records its path plus SHA256.
+
 ## Safety Rules
 
 - Do not commit keystores, passwords, license private keys, generated licenses,
