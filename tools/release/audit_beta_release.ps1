@@ -222,6 +222,7 @@ if (-not [string]::IsNullOrWhiteSpace($reportedApk) -and (Test-Path -LiteralPath
 if (-not [string]::IsNullOrWhiteSpace($StoreReviewPackDir) -and (Test-Path -LiteralPath $StoreReviewPackDir)) {
     $requiredReviewFiles = @(
         "permission_disclosure.md",
+        "commercial_terms_draft.md",
         "data_safety_draft.md",
         "store_listing_draft.md",
         "support_incident_playbook.md",

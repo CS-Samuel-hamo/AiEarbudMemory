@@ -286,7 +286,7 @@ Beta distribution operations should be recorded outside the repository with `too
 Before external tester distribution, `tools/release/audit_beta_release.ps1` should verify release report, distribution manifest, APK hash/size, signed/tested/clean-source status, store review pack files, and optional ledger entries. Audit warnings still require human review; audit failures block distribution.
 Crash reporting is local-first for Beta: reports stay on device, summaries are versioned, and current-version crashes block Beta readiness; formal commercial release still needs a production crash-free metric source if telemetry is introduced.
 Store compliance is a separate release gate: product-covered privacy/export/key-storage items can pass, but permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process stay blocked until human legal/store review is complete.
-Store review material should be generated with `tools/release/generate_store_review_pack.ps1`; the pack contains permission disclosure, data safety, store listing, support/incident, release evidence, and warning drafts for human review, but does not replace final legal, payment, refund, or store-submission approval.
+Store review material should be generated with `tools/release/generate_store_review_pack.ps1`; the pack contains permission disclosure, commercial terms, data safety, store listing, support/incident, release evidence, and warning drafts for human review, but does not replace final legal, payment, refund, or store-submission approval.
 
 ## Failure Boundaries
 

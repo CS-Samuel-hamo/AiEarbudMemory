@@ -192,7 +192,7 @@ directory and records its path plus SHA256.
 ## Store Review Pack
 
 Generate a human-review package for store listing, data safety, permissions,
-support process, and release evidence:
+commercial terms, support process, and release evidence:
 
 ```powershell
 .\tools\release\generate_store_review_pack.ps1 `
@@ -204,6 +204,7 @@ support process, and release evidence:
 The generated pack includes:
 
 - `permission_disclosure.md`
+- `commercial_terms_draft.md`
 - `data_safety_draft.md`
 - `store_listing_draft.md`
 - `support_incident_playbook.md`
@@ -212,8 +213,8 @@ The generated pack includes:
 - `review_pack_manifest.txt`
 
 This pack is a draft for human review. It is not legal approval, a final
-privacy policy, final store metadata, or a substitute for payment/refund/support
-terms.
+privacy policy, final store metadata, final support ownership, final payment
+terms, or final refund policy.
 
 ## Safety Rules
 

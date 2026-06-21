@@ -295,6 +295,11 @@ Store review draft pack:
   -WebsiteUrl "https://example.com/aiearbudmemory"
 ```
 
+The generated review pack includes permission disclosure, commercial terms,
+data-safety, store listing, support/incident, release-evidence, warning, and
+manifest drafts. These are review materials only; final payment, refund,
+privacy, support, and store-submission approval still require human review.
+
 Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.
 
 Install:

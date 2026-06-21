@@ -218,6 +218,71 @@ $listingLines = @(
 )
 Write-Text (Join-Path $outputFull "store_listing_draft.md") $listingLines
 
+$commercialTermsLines = @(
+    "# Commercial Terms Draft",
+    "",
+    "Human legal and store-policy review required before any paid release. This draft is release-review material only, not final customer-facing terms.",
+    "",
+    "## Product And Purchase Scope",
+    "",
+    "- AiEarbudMemory is Android software that helps users use ordinary Bluetooth earbuds or the phone microphone as an AI learning input.",
+    "- The app does not sell dedicated headset hardware.",
+    "- The app does not include unlimited AI model usage, bundled model credits, provider subscriptions, or third-party API balances.",
+    "- Users are responsible for any fees, quotas, terms, and availability of their configured LLM, STT, TTS, Embedding, Web Search, Notion, or other external providers.",
+    "",
+    "## Free Tier Draft",
+    "",
+    "- Free is intended for trial and local workflow validation.",
+    "- Free may limit the number of domains, active long-term memories, and output artifacts.",
+    "- Free artifact exports may include an AiEarbudMemory Free footer.",
+    "- Existing local data should remain accessible and exportable through the available local export paths, subject to final store-policy review.",
+    "",
+    "## Pro One-Time Purchase Draft",
+    "",
+    "- Pro is intended to unlock local productivity limits: local domains, memory cards, sessions, artifacts, BYO provider configuration, and cleaner local exports.",
+    "- Pro does not include AI model credits, cloud sync, provider fees, or guaranteed access to any third-party model.",
+    "- Pro should continue to work for local features without a Plus subscription.",
+    "- Beta signed licenses are validation handoffs for testers and are not payment receipts.",
+    "- Production Pro entitlement must come from a reviewed commercial source such as app-store purchase validation, signed license issuance, or server-side license validation.",
+    "",
+    "## Plus Subscription Draft",
+    "",
+    "- Plus is a future optional service layer, not part of the first paid Beta unless explicitly launched.",
+    "- Candidate Plus services include cloud sync, encrypted backup, remote template packs, search aggregation, scheduled reviews, and multi-device sync.",
+    "- Canceling Plus should not lock the user's local data or already exported artifacts.",
+    "- Plus must clearly disclose included services, renewal period, cancellation path, and any usage limits before launch.",
+    "",
+    "## Refund And Cancellation Draft",
+    "",
+    "- Final refund handling must follow the selected store, payment channel, and local consumer-protection rules.",
+    "- For app-store purchases, refund requests should follow the store's official refund mechanism unless a separate reviewed policy applies.",
+    "- For direct signed-license sales, define the refund window, eligibility, abuse prevention, support contact, and license revocation process before launch.",
+    "- Subscription cancellation must disclose whether service access ends immediately or at the end of the paid period.",
+    "",
+    "## Data Access After Tier Changes",
+    "",
+    "- Downgrading from Pro or canceling Plus should not delete local domains, sessions, memories, summaries, questions, artifacts, or exports.",
+    "- If Free limits apply after downgrade, creation of new limited items may be restricted until the user upgrades, deletes/archives old content, or exports data.",
+    "- API keys, raw provider secrets, license private keys, and payment identifiers must not be included in diagnostic exports or public support materials.",
+    "",
+    "## Support And Disclosures",
+    "",
+    "- Support contact before submission: $SupportEmail",
+    "- Privacy policy before submission: $PrivacyUrl",
+    "- Website before submission: $WebsiteUrl",
+    "- Store listing and in-app purchase screens must clearly say that users bring their own AI providers unless a future paid plan explicitly includes provider credits.",
+    "- Any future bundled model quota must state quota amount, reset period, overage behavior, eligible models, and geographic/provider restrictions.",
+    "",
+    "## Human Review Checklist",
+    "",
+    "- Confirm final Free/Pro limits and whether existing data remains readable/exportable after downgrade.",
+    "- Confirm the final payment channel and refund path.",
+    "- Confirm whether Pro is app-store purchase, signed license, direct sale, or a combination.",
+    "- Confirm Plus is not advertised before account, sync, payment, cancellation, and data-retention behavior are implemented.",
+    "- Confirm all screenshots and store copy avoid implying unlimited AI usage or included model credits."
+)
+Write-Text (Join-Path $outputFull "commercial_terms_draft.md") $commercialTermsLines
+
 $supportLines = @(
     "# Support And Incident Playbook Draft",
     "",
@@ -304,6 +369,7 @@ $warningLines = @(
     "These warnings are generated from local release evidence. Human review is still required.",
     ""
 )
+$initialWarningLineCount = $warningLines.Count
 if ((Report-Value $releaseReport "tests_run") -ne "True" -and (Report-Value $releaseReport "tests_run") -ne "true") {
     $warningLines += "- Release candidate report does not show tests_run=True."
 }
@@ -319,7 +385,16 @@ if ((Report-Value $distributionReport "tests_run") -ne "True" -and (Report-Value
 if ($gitDirty) {
     $warningLines += "- Current git worktree is dirty; store review pack is not from a clean source state."
 }
-if ($warningLines.Count -eq 4) {
+if ($SupportEmail -eq "support@example.com") {
+    $warningLines += "- Support email still uses the default placeholder; replace it before store submission."
+}
+if ($PrivacyUrl -eq "TBD") {
+    $warningLines += "- Privacy URL is still TBD; replace it before store submission."
+}
+if ($WebsiteUrl -eq "TBD") {
+    $warningLines += "- Website URL is still TBD; replace it before store submission."
+}
+if ($warningLines.Count -eq $initialWarningLineCount) {
     $warningLines += "- No automated warnings beyond mandatory human review."
 }
 Write-Text (Join-Path $outputFull "review_warnings.md") $warningLines

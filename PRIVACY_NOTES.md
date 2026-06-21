@@ -251,7 +251,7 @@ Store compliance:
 - The app may show a structured store/legal checklist for release readiness.
 - Checklist "ready" items mean product support exists, not that legal counsel or app-store review has approved the claim.
 - Permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process require human review before commercial launch.
-- The store review pack generator creates draft permission, data-safety, listing, support/incident, and release-evidence files for human review; it is not final legal approval or a completed app-store submission.
+- The store review pack generator creates draft permission, commercial-terms, data-safety, listing, support/incident, and release-evidence files for human review; it is not final legal approval, final payment/refund policy, or a completed app-store submission.
 
 Plus later:
 

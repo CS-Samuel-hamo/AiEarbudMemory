@@ -568,6 +568,11 @@ Store review drafts must be generated as review material, not final legal approv
   -WebsiteUrl "https://example.com/aiearbudmemory"
 ```
 
+The generated pack must include review drafts for permissions, commercial
+terms, data safety, store listing, support/incident process, release evidence,
+warnings, and manifest metadata. Final payment/refund policy, legal review,
+support ownership, and store-submission approval remain separate blockers.
+
 Debug APK:
 
 ```text
