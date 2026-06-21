@@ -8,6 +8,7 @@ param(
     [string]$ReleaseSecretsDir,
     [string]$LedgerDir,
     [string]$TesterLabel,
+    [string]$LicenseManifestPath,
     [switch]$UnsignedValidation
 )
 
@@ -139,6 +140,28 @@ Invoke-Step "Run release environment preflight" {
         -StoreReviewPackDir $storeReviewPackDir
 }
 
+$ledgerStatus = if ($UnsignedValidation) {
+    "skipped_unsigned_validation"
+} elseif (-not [string]::IsNullOrWhiteSpace($LedgerDir) -and -not [string]::IsNullOrWhiteSpace($TesterLabel)) {
+    $ledgerParams = @{
+        LedgerDir = $LedgerDir
+        TesterLabel = $TesterLabel
+        DistributionManifestPath = $distributionManifestPath
+        Notes = $Notes
+    }
+    if (-not [string]::IsNullOrWhiteSpace($LicenseManifestPath)) {
+        $ledgerParams["LicenseManifestPath"] = $LicenseManifestPath
+    }
+    Invoke-Step "Update beta release ledger" {
+        & .\tools\release\update_beta_release_ledger.ps1 @ledgerParams
+    }
+    "updated"
+} elseif (-not [string]::IsNullOrWhiteSpace($LedgerDir) -or -not [string]::IsNullOrWhiteSpace($TesterLabel)) {
+    "skipped_missing_ledger_dir_or_tester_label"
+} else {
+    "not_requested"
+}
+
 $auditStatus = if ($UnsignedValidation) {
     "skipped_unsigned_validation"
 } else {
@@ -180,6 +203,10 @@ $runReport = @(
     "distribution_apk_version_name=$($distribution["apk_version_name"])",
     "distribution_apk_version_code=$($distribution["apk_version_code"])",
     "store_review_pack=$storeReviewPackDir",
+    "ledger_status=$ledgerStatus",
+    "ledger_dir=$LedgerDir",
+    "tester_label=$TesterLabel",
+    "license_manifest=$LicenseManifestPath",
     "audit_status=$auditStatus",
     "notes=$Notes"
 ) -join [Environment]::NewLine
@@ -191,4 +218,5 @@ Write-Host "Run report: $runReportPath"
 Write-Host "Release report: $releaseReportPath"
 Write-Host "Distribution manifest: $distributionManifestPath"
 Write-Host "Store review pack: $storeReviewPackDir"
+Write-Host "Ledger status: $ledgerStatus"
 Write-Host "Audit status: $auditStatus"

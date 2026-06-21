@@ -542,6 +542,7 @@ External tester packages must pass the mechanical Beta release audit before dist
   -TesterCohort "first-10-testers" `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001" `
+  -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt" `
   -SupportEmail "beta-support@example.com" `
   -PrivacyUrl "https://example.com/privacy" `
   -WebsiteUrl "https://example.com/aiearbudmemory"
@@ -557,7 +558,7 @@ External tester packages must pass the mechanical Beta release audit before dist
   -TesterLabel "beta-001"
 ```
 
-Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Release reports, distribution manifests, the external beta ledger, phone preflight reports, and phone verification reports must carry APK version metadata. The first signed Beta line must use Android `versionName=0.1.0-beta.1` and `versionCode=2` or newer so phone verification reports cannot be confused with the earlier `0.1.0-phase-a` demo install. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
+Default tester handoff requires a signed release build, configured license public key, `tests_run=True`, a clean release build source, a clean current worktree, and a current git commit that matches the release-candidate report. Release reports, distribution manifests, the external beta ledger, phone preflight reports, and phone verification reports must carry APK version metadata. `prepare_beta_release.ps1` must update the external beta ledger before final audit when `-LedgerDir` and `-TesterLabel` are supplied; `-LicenseManifestPath` attaches the issued tester license manifest when available. The first signed Beta line must use Android `versionName=0.1.0-beta.1` and `versionCode=2` or newer so phone verification reports cannot be confused with the earlier `0.1.0-phase-a` demo install. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"

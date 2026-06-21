@@ -91,10 +91,16 @@ pack, runs preflight, runs the signed Beta audit, and writes a run report:
   -TesterCohort "first-10-testers" `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001" `
+  -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt" `
   -SupportEmail "beta-support@example.com" `
   -PrivacyUrl "https://example.com/privacy" `
   -WebsiteUrl "https://example.com/aiearbudmemory"
 ```
+
+When `-LedgerDir` and `-TesterLabel` are supplied for a signed candidate,
+`prepare_beta_release.ps1` updates the external beta ledger before the final
+audit. `-LicenseManifestPath` is optional but should be supplied when a tester
+license has been issued.
 
 For internal unsigned pipeline validation only:
 
