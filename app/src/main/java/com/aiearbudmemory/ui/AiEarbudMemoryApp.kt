@@ -86,6 +86,11 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     ) { uri ->
         viewModel.saveActiveDomainObsidianZipToUri(uri)
     }
+    val jsonBackupDocumentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        viewModel.saveLocalDataJsonBackupToUri(uri)
+    }
     val obsidianFolderTreeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -101,6 +106,9 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     }
     val requestObsidianZipDocumentSave = {
         obsidianZipDocumentLauncher.launch(viewModel.activeDomainObsidianZipFileName())
+    }
+    val requestJsonBackupDocumentSave = {
+        jsonBackupDocumentLauncher.launch(viewModel.localDataJsonBackupFileName())
     }
     val requestObsidianFolderTreeSave = {
         obsidianFolderTreeLauncher.launch(null)
@@ -137,6 +145,7 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
                     state,
                     viewModel,
                     requestObsidianZipDocumentSave,
+                    requestJsonBackupDocumentSave,
                     requestObsidianFolderTreeSave,
                     requestMaterialImport
                 )
@@ -1766,9 +1775,12 @@ private fun PrivacyDisclosurePanel(
                 Button(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
                     Text("导出本地数据")
                 }
-                OutlinedButton(onClick = viewModel::exportProblemReport, modifier = Modifier.weight(1f)) {
-                    Text("问题报告")
+                OutlinedButton(onClick = viewModel::shareLocalDataJsonBackup, modifier = Modifier.weight(1f)) {
+                    Text("分享 JSON")
                 }
+            }
+            OutlinedButton(onClick = viewModel::exportProblemReport, modifier = Modifier.fillMaxWidth()) {
+                Text("问题报告")
             }
             state.memoryExportResult?.let { Text("本地数据：$it", style = MaterialTheme.typography.labelSmall) }
             state.problemReportExportResult?.let { Text("问题报告：$it", style = MaterialTheme.typography.labelSmall) }
@@ -2405,6 +2417,7 @@ private fun LibraryScreen(
     state: MainUiState,
     viewModel: MainViewModel,
     requestObsidianZipDocumentSave: () -> Unit,
+    requestJsonBackupDocumentSave: () -> Unit,
     requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
@@ -2413,6 +2426,7 @@ private fun LibraryScreen(
             state,
             viewModel,
             requestObsidianZipDocumentSave,
+            requestJsonBackupDocumentSave,
             requestObsidianFolderTreeSave,
             requestMaterialImport
         )
@@ -2431,6 +2445,7 @@ private fun LibraryOverviewPanel(
     state: MainUiState,
     viewModel: MainViewModel,
     requestObsidianZipDocumentSave: () -> Unit,
+    requestJsonBackupDocumentSave: () -> Unit,
     requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
@@ -2486,13 +2501,21 @@ private fun LibraryOverviewPanel(
                     Button(onClick = viewModel::shareActiveDomainObsidianZip, modifier = Modifier.weight(1f)) {
                         Text("分享 ZIP")
                     }
-                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
-                        Text("JSON 备份")
+                    OutlinedButton(onClick = viewModel::shareLocalDataJsonBackup, modifier = Modifier.weight(1f)) {
+                        Text("分享 JSON")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = requestObsidianZipDocumentSave, modifier = Modifier.weight(1f)) {
                         Text("\u4fdd\u5b58 ZIP")
+                    }
+                    OutlinedButton(onClick = requestJsonBackupDocumentSave, modifier = Modifier.weight(1f)) {
+                        Text("保存 JSON")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
+                        Text("导出到本机")
                     }
                     OutlinedButton(onClick = requestObsidianFolderTreeSave, modifier = Modifier.weight(1f)) {
                         Text("写入文件夹")

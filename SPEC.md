@@ -287,6 +287,7 @@ Write operations:
 - Current-domain Obsidian ZIP document save writes the same ZIP package to a user-selected Android document URI.
 - Current-domain Obsidian folder tree export writes the same Markdown folder package into a user-selected Android folder/vault through Open Document Tree.
 - Artifact Notion export creates a Notion child page under a user-configured parent page using a user-provided Notion integration token.
+- Full local JSON backup export writes the complete local data snapshot and must support both Android system share and Android Create Document save, so migration backup evidence can be copied off device without ADB `run-as`.
 - Current-domain weekly review generation writes a `weekly_review` output artifact based on recent summaries, open questions, related memories, and existing artifacts.
 
 Local output templates:

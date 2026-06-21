@@ -1323,7 +1323,7 @@ class MainViewModel(
             runCatching {
                 val file = withContext(Dispatchers.IO) {
                     val json = container.localDataExporter.exportJson()
-                    container.writeExportFile("aiearbudmemory-export-${System.currentTimeMillis()}.json", json)
+                    container.writeExportFile(localDataJsonBackupFileName(), json)
                 }
                 file.absolutePath
             }.onSuccess { path ->
@@ -1335,6 +1335,62 @@ class MainViewModel(
                 }
             }.onFailure { error ->
                 _uiState.update { it.copy(status = "导出失败：${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun shareLocalDataJsonBackup() {
+        viewModelScope.launch {
+            runCatching {
+                val file = withContext(Dispatchers.IO) {
+                    val json = container.localDataExporter.exportJson()
+                    container.writeExportFile(localDataJsonBackupFileName(), json)
+                }
+                container.shareExportFile(
+                    file = file,
+                    title = "\u5206\u4eab AiEarbudMemory JSON \u5907\u4efd",
+                    mimeType = "application/json"
+                )
+                file.absolutePath
+            }.onSuccess { path ->
+                _uiState.update {
+                    it.copy(
+                        memoryExportResult = path,
+                        status = "\u5df2\u751f\u6210\u5e76\u6253\u5f00 JSON \u5907\u4efd\u5206\u4eab\uff1a$path"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(status = "\u5206\u4eab JSON \u5907\u4efd\u5931\u8d25\uff1a${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun localDataJsonBackupFileName(): String =
+        "aiearbudmemory-export-${System.currentTimeMillis()}.json"
+
+    fun saveLocalDataJsonBackupToUri(uri: Uri?) {
+        if (uri == null) {
+            _uiState.update { it.copy(status = "\u5df2\u53d6\u6d88\u4fdd\u5b58 JSON \u5907\u4efd") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.IO) {
+                    container.localDataExporter.exportJson()
+                }
+                withContext(Dispatchers.IO) {
+                    container.writeBytesToUri(uri, json.toByteArray(Charsets.UTF_8))
+                }
+                uri.toString()
+            }.onSuccess { target ->
+                _uiState.update {
+                    it.copy(
+                        memoryExportResult = target,
+                        status = "\u5df2\u4fdd\u5b58 JSON \u5907\u4efd"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(status = "\u4fdd\u5b58 JSON \u5907\u4efd\u5931\u8d25\uff1a${error.safeUiMessage()}") }
             }
         }
     }

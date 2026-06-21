@@ -70,7 +70,7 @@ Implemented:
 - Home first-loop guidance has been upgraded into a "10-minute first output" beta script with progress, the current acceptance check, a stage-aware primary action, Library/Artifact placement, and direct open/export actions once an artifact exists.
 - Home now includes a first-loop completion report that checks whether a tester has completed the full trial path: real domain, conversation, summary, confirmed memory, generated artifact, Markdown export, and continue-last validation.
 - Home now keeps setup checks and audio device diagnostics out of the normal path; they appear in Settings advanced tools or when an error needs recovery.
-- Library overview with domain-scoped counts, user-triggered text/Markdown material import, a local output-template selector, current-domain Markdown bundle export, Obsidian-style Markdown folder export, and full local JSON backup export.
+- Library overview with domain-scoped counts, user-triggered text/Markdown material import, a local output-template selector, current-domain Markdown bundle export, Obsidian-style Markdown folder export, and full local JSON backup export with system share/save actions.
 - Conversation screen presents the current learning session with domain context, turn counts, memory/evidence visibility, suggested starter prompts, and workflow actions for summary, memory preview, and artifacts.
 - Domain screen now acts as a domain dashboard with learning goal, main question, progress hint, next action, asset map, question tree, open questions, key memories, and recent artifacts.
 - Open questions now support a usable learning-loop state flow: continue from a question, mark it in progress, resolve, reopen, or archive it.
@@ -351,8 +351,9 @@ the installer records its size and SHA256 and validates the expected
 AiEarbudMemory backup arrays when the evidence file is JSON. Use
 `-AllowDataLossUninstall` only if deleting old app-local data is acceptable.
 
-If the old app can still open, tap `资料库 -> JSON 备份` or
-`设置 -> 隐私与导出 -> 导出本地数据`, then collect the latest JSON evidence with:
+If the old app can still open, tap `资料库 -> 分享 JSON` or
+`资料库 -> 保存 JSON`; older builds may show `资料库 -> JSON 备份` or
+`设置 -> 隐私与导出 -> 导出本地数据`. Then collect the latest JSON evidence with:
 
 ```powershell
 .\tools\android\collect_backup_evidence.ps1
