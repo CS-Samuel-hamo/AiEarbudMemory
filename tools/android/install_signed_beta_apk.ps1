@@ -2,6 +2,7 @@ param(
     [string]$ApkPath,
     [string]$ReleaseReportPath = "app\build\outputs\release_candidate\release_candidate_report.txt",
     [string]$DistributionManifestPath,
+    [string]$PreflightReportPath = "",
     [string]$Serial = "",
     [switch]$CheckOnly,
     [switch]$AllowKeepDataUninstall,
@@ -88,17 +89,21 @@ function Invoke-Adb {
     }
 }
 
-function Write-InstalledPackageStatus($Adb, $Serial) {
+function Get-InstalledPackageStatus($Adb, $Serial) {
+    $lines = New-Object System.Collections.Generic.List[string]
     $packagePath = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "pm", "path", "com.aiearbudmemory")
     if ($packagePath.ExitCode -ne 0 -or -not ($packagePath.Output -match "package:")) {
-        Write-Host "Installed package: com.aiearbudmemory not found on $Serial"
-        return
+        $lines.Add("Installed package: com.aiearbudmemory not found on $Serial")
+        return [pscustomobject]@{
+            Present = $false
+            Lines = $lines.ToArray()
+        }
     }
 
-    Write-Host "Installed package: com.aiearbudmemory is present on $Serial"
+    $lines.Add("Installed package: com.aiearbudmemory is present on $Serial")
     $packagePath.Output.Split([Environment]::NewLine) |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
-        ForEach-Object { Write-Host "  $_" }
+        ForEach-Object { $lines.Add("  $_") }
 
     $dump = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "dumpsys", "package", "com.aiearbudmemory")
     if ($dump.ExitCode -eq 0) {
@@ -108,9 +113,92 @@ function Write-InstalledPackageStatus($Adb, $Serial) {
             } |
             Select-Object -First 12
         foreach ($line in $interesting) {
-            Write-Host "  $($line.Trim())"
+            $lines.Add("  $($line.Trim())")
         }
     }
+
+    return [pscustomobject]@{
+        Present = $true
+        Lines = $lines.ToArray()
+    }
+}
+
+function Write-InstalledPackageStatus($Status) {
+    foreach ($line in $Status.Lines) {
+        Write-Host $line
+    }
+}
+
+function Resolve-PreflightReportPath($Path, $RepoRoot) {
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+        $dir = Join-Path $RepoRoot (Join-Path "app\build\outputs\beta_phone_preflight" $timestamp)
+        return (Join-Path $dir "install_preflight_report.txt")
+    }
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return $Path
+    }
+    return (Join-Path $RepoRoot $Path)
+}
+
+function Add-ReportLine($Lines, $Text) {
+    [void]$Lines.Add($Text)
+}
+
+function Write-PreflightReport {
+    param(
+        [string]$Path,
+        [string]$RepoRoot,
+        [string]$Serial,
+        [System.IO.FileInfo]$Apk,
+        [string]$Hash,
+        [double]$SizeMb,
+        [hashtable]$Release,
+        [hashtable]$Distribution,
+        [string]$ReleaseReportPath,
+        [string]$DistributionManifestPath,
+        [pscustomobject]$InstalledStatus
+    )
+
+    $resolvedPath = Resolve-PreflightReportPath -Path $Path -RepoRoot $RepoRoot
+    $reportDir = Split-Path -Parent $resolvedPath
+    New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    Add-ReportLine $lines "AiEarbudMemory signed Beta install preflight"
+    Add-ReportLine $lines "generated_at=$((Get-Date).ToString("o"))"
+    Add-ReportLine $lines "device_serial=$Serial"
+    Add-ReportLine $lines "check_only=True"
+    Add-ReportLine $lines "apk=$($Apk.FullName)"
+    Add-ReportLine $lines "apk_bytes=$($Apk.Length)"
+    Add-ReportLine $lines "apk_size_mb=$SizeMb"
+    Add-ReportLine $lines "apk_sha256=$Hash"
+    Add-ReportLine $lines "release_report=$ReleaseReportPath"
+    Add-ReportLine $lines "distribution_manifest=$DistributionManifestPath"
+    Add-ReportLine $lines "release_git_commit=$(Report-Value $Release "git_commit")"
+    Add-ReportLine $lines "release_git_dirty=$(Report-Value $Release "git_dirty")"
+    Add-ReportLine $lines "distribution_git_commit=$(Report-Value $Distribution "git_commit")"
+    Add-ReportLine $lines "distribution_git_dirty=$(Report-Value $Distribution "git_dirty")"
+    Add-ReportLine $lines "classification=$(Report-Value $Distribution "classification")"
+    Add-ReportLine $lines "tests_run=$(Report-Value $Release "tests_run")"
+    Add-ReportLine $lines "release_signing_configured=$(Report-Value $Release "release_signing_configured")"
+    Add-ReportLine $lines "license_public_key_configured=$(Report-Value $Release "license_public_key_configured")"
+    Add-ReportLine $lines "installed_package_present=$($InstalledStatus.Present)"
+    Add-ReportLine $lines ""
+    Add-ReportLine $lines "[installed_package]"
+    foreach ($line in $InstalledStatus.Lines) {
+        Add-ReportLine $lines $line
+    }
+    Add-ReportLine $lines ""
+    Add-ReportLine $lines "[recommendation]"
+    Add-ReportLine $lines "normal_install_may_fail_if_signing_differs=True"
+    Add-ReportLine $lines "safe_next_step=export_or_back_up_old_app_data_before_signature_migration"
+    Add-ReportLine $lines "keep_data_migration_flag=-AllowKeepDataUninstall"
+    Add-ReportLine $lines "data_loss_migration_flag=-AllowDataLossUninstall"
+    Add-ReportLine $lines "no_install_or_uninstall_attempted=True"
+
+    Set-Content -Path $resolvedPath -Value $lines.ToArray() -Encoding UTF8
+    return $resolvedPath
 }
 
 $repoRoot = Resolve-RepoRoot
@@ -201,11 +289,26 @@ Write-Host "Installing signed Beta APK to $Serial"
 Write-Host "APK: $($apk.FullName)"
 Write-Host "Size: $sizeMb MB"
 Write-Host "SHA256: $hash"
-Write-InstalledPackageStatus -Adb $adb -Serial $Serial
+$installedStatus = Get-InstalledPackageStatus -Adb $adb -Serial $Serial
+Write-InstalledPackageStatus -Status $installedStatus
 
 if ($CheckOnly) {
+    $preflightReport = Write-PreflightReport `
+        -Path $PreflightReportPath `
+        -RepoRoot $repoRoot `
+        -Serial $Serial `
+        -Apk $apk `
+        -Hash $hash `
+        -SizeMb $sizeMb `
+        -Release $release `
+        -Distribution $distribution `
+        -ReleaseReportPath $ReleaseReportPath `
+        -DistributionManifestPath $DistributionManifestPath `
+        -InstalledStatus $installedStatus
+
     Write-Host ""
     Write-Host "CheckOnly is set. No install or uninstall was attempted."
+    Write-Host "Preflight report: $preflightReport"
     Write-Host "If the installed package uses a different signing key, normal install will fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE."
     Write-Host "After exporting a backup from the old app, use -AllowKeepDataUninstall to try Android's keep-data migration path."
     exit 0

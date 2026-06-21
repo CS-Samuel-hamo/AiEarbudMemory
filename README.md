@@ -339,7 +339,10 @@ Install signed Beta APK:
 
 If the phone already has a debug build, Android may reject the signed Beta
 because the signing certificates differ. The signed Beta installer will not
-uninstall automatically. Run `-CheckOnly` first, export data from the old app,
+uninstall automatically. Run `-CheckOnly` first; it writes a non-destructive
+phone preflight report under
+`app\build\outputs\beta_phone_preflight\<timestamp>\install_preflight_report.txt`
+unless `-PreflightReportPath` is supplied. Export data from the old app,
 then try `-AllowKeepDataUninstall` to ask Android to keep app data while
 replacing the signing lineage. Use `-AllowDataLossUninstall` only if deleting
 old app-local data is acceptable.

@@ -240,8 +240,11 @@ Install a signed Beta APK on a connected phone with:
 The installer verifies the signed release report, tests flag, license public
 key flag, distribution classification, and APK SHA256 before calling ADB. If a
 debug build with a different signing key is already installed, it does not
-uninstall automatically. Run `-CheckOnly` first, export or back up phone data,
-then try `-AllowKeepDataUninstall` to ask Android to keep package data while
+uninstall automatically. Run `-CheckOnly` first; it writes a non-destructive
+phone preflight report under
+`app\build\outputs\beta_phone_preflight\<timestamp>\install_preflight_report.txt`
+unless `-PreflightReportPath` is supplied. Export or back up phone data, then
+try `-AllowKeepDataUninstall` to ask Android to keep package data while
 replacing the APK signing lineage. Use `-AllowDataLossUninstall` only if
 deleting the old app data is acceptable.
 
