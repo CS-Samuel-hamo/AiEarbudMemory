@@ -79,6 +79,21 @@ Withdraw a distribution by appending a withdrawal event:
 
 ## Audit A Beta Release
 
+Before building or packaging, run a local environment preflight. It reports
+missing signing variables, missing license public key, stale release reports,
+distribution classification, and required store-review files without printing
+secret values:
+
+```powershell
+.\tools\release\check_release_environment.ps1
+```
+
+For unsigned internal pipeline validation only:
+
+```powershell
+.\tools\release\check_release_environment.ps1 -AllowUnsignedValidation
+```
+
 Run the audit before sending an external tester package:
 
 ```powershell

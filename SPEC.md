@@ -536,6 +536,10 @@ Beta distributions and withdrawals must be recorded in a repository-external non
 External tester packages must pass the mechanical Beta release audit before distribution:
 
 ```powershell
+.\tools\release\check_release_environment.ps1
+```
+
+```powershell
 .\tools\release\audit_beta_release.ps1 `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001"

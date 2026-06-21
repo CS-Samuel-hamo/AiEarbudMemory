@@ -261,6 +261,10 @@ Beta release ledger:
 Beta release audit:
 
 ```powershell
+.\tools\release\check_release_environment.ps1
+```
+
+```powershell
 .\tools\release\audit_beta_release.ps1 `
   -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
   -TesterLabel "beta-001"
