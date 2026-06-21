@@ -515,6 +515,12 @@ Beta distribution handoff must also be explicit and must include a manifest and 
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
 ```
 
+Default tester handoff requires a signed release build, configured license public key, and `tests_run=True`. Signed builds created with `-SkipTests` require explicit internal-validation acknowledgement:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
+```
+
 Unsigned handoff packages are allowed only for internal pipeline validation:
 
 ```powershell

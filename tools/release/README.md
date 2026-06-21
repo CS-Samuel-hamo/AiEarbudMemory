@@ -68,16 +68,27 @@ After a release candidate build, create a tester handoff package:
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
 ```
 
+The default handoff path requires a signed build, configured license public key,
+and `tests_run=True` in the release-candidate report. If you built with
+`-SkipTests`, the handoff script refuses to package it for testers.
+
 The handoff script writes:
 
 - `distribution_manifest.txt` with APK path, SHA256, size, git commit, signing
-  state, license public-key state, and release report path
+  state, license public-key state, test state, and release report path
 - `tester_handout.md` with the real-phone validation flow testers should run
 
 Unsigned builds are rejected by default. For internal pipeline validation only:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUnsigned -TesterCohort "internal-pipeline"
+```
+
+For signed internal build-chain validation after `-SkipTests`, make the risk
+explicit:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
 ```
 
 Use `-CopyApk` only when you intentionally want the APK copied into the

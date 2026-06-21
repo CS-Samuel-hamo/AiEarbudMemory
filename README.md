@@ -239,10 +239,18 @@ Beta tester handoff:
 .\tools\release\package_beta_distribution.ps1 -TesterCohort "first-10-testers"
 ```
 
+The default handoff requires a signed build, configured license public key, and `tests_run=True`.
+
 For internal unsigned pipeline validation only:
 
 ```powershell
 .\tools\release\package_beta_distribution.ps1 -AllowUnsigned -TesterCohort "internal-pipeline"
+```
+
+For signed internal validation after `-SkipTests`, use:
+
+```powershell
+.\tools\release\package_beta_distribution.ps1 -AllowUntested -TesterCohort "internal-signed-smoke"
 ```
 
 Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.

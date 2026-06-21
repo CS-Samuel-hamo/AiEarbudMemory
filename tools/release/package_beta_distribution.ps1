@@ -4,6 +4,7 @@ param(
     [string]$TesterCohort = "manual-beta",
     [string]$Notes = "",
     [switch]$AllowUnsigned,
+    [switch]$AllowUntested,
     [switch]$CopyApk
 )
 
@@ -71,6 +72,7 @@ $reportAllowsUnsigned = Report-Bool $report "allow_unsigned"
 $apkLooksUnsigned = $apk.Name -match "unsigned"
 $signingConfigured = Report-Bool $report "release_signing_configured"
 $licenseKeyConfigured = Report-Bool $report "license_public_key_configured"
+$testsRun = Report-Bool $report "tests_run"
 $isUnsigned = $reportAllowsUnsigned -or $apkLooksUnsigned -or (-not $signingConfigured)
 
 if ($isUnsigned -and -not $AllowUnsigned) {
@@ -79,6 +81,10 @@ if ($isUnsigned -and -not $AllowUnsigned) {
 
 if (-not $isUnsigned -and -not $licenseKeyConfigured) {
     throw "Refusing to create a beta distribution package without the license public key configured."
+}
+
+if (-not $isUnsigned -and -not $testsRun -and -not $AllowUntested) {
+    throw "Refusing to create a beta distribution package from a signed build that skipped tests. Rebuild without -SkipTests, or pass -AllowUntested only for internal validation."
 }
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -97,6 +103,8 @@ if ([string]::IsNullOrWhiteSpace($gitCommit)) {
 
 $classification = if ($isUnsigned) {
     "UNSIGNED_PIPELINE_VALIDATION_ONLY"
+} elseif (-not $testsRun) {
+    "SIGNED_UNTESTED_VALIDATION_ONLY"
 } else {
     "SIGNED_BETA_CANDIDATE"
 }
@@ -122,7 +130,9 @@ $manifest = @(
     "release_report=$ReportPath",
     "release_signing_configured=$signingConfigured",
     "license_public_key_configured=$licenseKeyConfigured",
+    "tests_run=$testsRun",
     "allow_unsigned_flag=$AllowUnsigned",
+    "allow_untested_flag=$AllowUntested",
     "notes=$Notes"
 ) -join [Environment]::NewLine
 Set-Content -Path $manifestPath -Value $manifest -Encoding UTF8
@@ -138,6 +148,7 @@ $handout = @(
     "- Path: $($apk.FullName)",
     "- SHA256: $($hash.Hash)",
     "- Size: $($apk.Length) bytes",
+    "- Tests run: $testsRun",
     "",
     "Tester flow:",
     "",
@@ -155,6 +166,7 @@ $handout = @(
     "Rules:",
     "",
     "- Do not treat unsigned validation builds as commercial release candidates.",
+    "- Do not send signed-but-untested validation builds to external testers.",
     "- Do not send API keys, license private keys, or payment data in tester feedback.",
     "- Search results and external provider responses should not be saved as long-term memory unless the tester explicitly confirms the memory preview.",
     "",
