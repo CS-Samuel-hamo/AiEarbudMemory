@@ -77,6 +77,21 @@ Withdraw a distribution by appending a withdrawal event:
   -Reason "build withdrawn after S1 voice-session regression"
 ```
 
+## Audit A Beta Release
+
+Run the audit before sending an external tester package:
+
+```powershell
+.\tools\release\audit_beta_release.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001"
+```
+
+The audit fails on mechanical release issues such as missing reports, non-candidate
+classification, unsigned/untested builds, dirty or mismatched git commits,
+APK hash/size mismatch, missing store review files, or missing ledger records.
+It may still emit warnings for human-review items such as store-review warnings.
+
 ```powershell
 $env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.p12'
 $env:AEM_RELEASE_STORE_PASSWORD='store-password'

@@ -258,6 +258,14 @@ Beta release ledger:
   -LicenseManifestPath "D:\secure\aiearbudmemory-release\issued-licenses\aem-pro-beta-001.manifest.txt"
 ```
 
+Beta release audit:
+
+```powershell
+.\tools\release\audit_beta_release.ps1 `
+  -LedgerDir "D:\secure\aiearbudmemory-release\ledger" `
+  -TesterLabel "beta-001"
+```
+
 The default handoff requires a signed build, configured license public key, `tests_run=True`, a clean release build source, and a current git commit that matches the release-candidate report.
 
 For internal unsigned pipeline validation only:

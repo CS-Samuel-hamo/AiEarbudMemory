@@ -244,6 +244,7 @@ Free/Pro:
 - signed license private keys must never be stored in the app, diagnostics, exports, or repository
 - the offline license tool should use non-sensitive subject labels such as internal customer ids rather than phone numbers, email addresses, or payment references
 - beta release ledgers should stay outside the repository and record only non-sensitive tester labels, cohorts, APK hashes, license ids, token hashes, and distribution/withdrawal events; they must not store raw license tokens, private keys, API keys, emails, phone numbers, payment references, or full support conversations
+- beta release audit should verify only non-sensitive release metadata, APK hashes, store review file presence, and ledger metadata; it must not inspect raw license token contents or provider secrets
 
 Store compliance:
 
