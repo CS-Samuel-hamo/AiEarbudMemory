@@ -247,8 +247,10 @@ unless `-PreflightReportPath` is supplied. Export or back up phone data, then
 try `-AllowKeepDataUninstall` to ask Android to keep package data while
 replacing the APK signing lineage. Uninstall-based migration requires either
 `-BackupEvidencePath "D:\path\to\backup-or-export-file"` or the explicit
-`-SkipBackupEvidenceCheck` override. Use `-AllowDataLossUninstall` only if
-deleting the old app data is acceptable.
+`-SkipBackupEvidenceCheck` override. Prefer the full local JSON backup export;
+the installer records its size and SHA256 and validates the expected
+AiEarbudMemory backup arrays when the evidence file is JSON. Use
+`-AllowDataLossUninstall` only if deleting the old app data is acceptable.
 
 ## Store Review Pack
 

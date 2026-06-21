@@ -190,7 +190,7 @@ $handout = @(
     "Tester flow:",
     "",
     "1. Run tools/android/install_signed_beta_apk.ps1 with -CheckOnly and this distribution_manifest.txt before installing.",
-    "2. If an older app is already installed, export/copy a backup first. Uninstall-based migration requires -BackupEvidencePath or the explicit -SkipBackupEvidenceCheck override.",
+    "2. If an older app is already installed, export/copy a backup first. Prefer the full local JSON backup export. Uninstall-based migration requires -BackupEvidencePath or the explicit -SkipBackupEvidenceCheck override.",
     "3. Install this exact APK with tools/android/install_signed_beta_apk.ps1 and confirm the SHA256 if the file was transferred.",
     "4. Open Settings and run provider checks, or keep MOCK_MODE for offline workflow testing.",
     "5. Create a real learning domain.",

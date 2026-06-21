@@ -618,4 +618,6 @@ by default. It must not uninstall a mismatched debug build unless
 `-AllowDataLossUninstall` deletes old app-local data. Any uninstall-based
 migration while an old package is present must require a non-empty
 `-BackupEvidencePath` file unless `-SkipBackupEvidenceCheck` is explicitly
-passed.
+passed. The installer must record backup evidence path, bytes, and SHA256; if
+the evidence file is JSON, it must validate the expected AiEarbudMemory local
+backup arrays before accepting it.

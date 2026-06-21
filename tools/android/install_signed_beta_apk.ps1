@@ -150,36 +150,162 @@ function Resolve-UserPath($Path, $RepoRoot) {
     return [System.IO.Path]::GetFullPath((Join-Path $RepoRoot $Path))
 }
 
-function Confirm-BackupEvidence {
+function Get-JsonArrayCount($Json, $Name) {
+    $property = $Json.PSObject.Properties[$Name]
+    if (-not $property) {
+        return $null
+    }
+    if ($null -eq $property.Value) {
+        return 0
+    }
+    if ($property.Value -is [array]) {
+        return $property.Value.Count
+    }
+    if ($property.Value -is [System.Collections.ICollection]) {
+        return $property.Value.Count
+    }
+    return 1
+}
+
+function Get-BackupEvidenceStatus {
     param(
         [string]$Path,
         [string]$RepoRoot,
         [switch]$SkipCheck
     )
 
+    $lines = New-Object System.Collections.Generic.List[string]
     if ($SkipCheck) {
-        Write-Warning "SkipBackupEvidenceCheck is set. Continuing without a machine-checkable backup file."
-        return ""
+        $lines.Add("backup_evidence_skipped=True")
+        $lines.Add("backup_evidence_warning=SkipBackupEvidenceCheck was explicitly supplied.")
+        return [pscustomobject]@{
+            Valid = $true
+            Skipped = $true
+            Path = ""
+            Lines = $lines.ToArray()
+        }
     }
 
     if ([string]::IsNullOrWhiteSpace($Path)) {
-        throw "A backup evidence file is required before uninstall-based signature migration. Export/copy a backup to this computer and pass -BackupEvidencePath, or explicitly pass -SkipBackupEvidenceCheck."
+        $lines.Add("backup_evidence_supplied=False")
+        $lines.Add("backup_evidence_valid=False")
+        $lines.Add("backup_evidence_error=No backup evidence file supplied.")
+        return [pscustomobject]@{
+            Valid = $false
+            Skipped = $false
+            Path = ""
+            Lines = $lines.ToArray()
+        }
     }
 
     $resolvedPath = Resolve-UserPath -Path $Path -RepoRoot $RepoRoot
     if (-not (Test-Path -LiteralPath $resolvedPath)) {
-        throw "Backup evidence file does not exist: $resolvedPath"
+        $lines.Add("backup_evidence_supplied=True")
+        $lines.Add("backup_evidence_path=$resolvedPath")
+        $lines.Add("backup_evidence_valid=False")
+        $lines.Add("backup_evidence_error=File does not exist.")
+        return [pscustomobject]@{
+            Valid = $false
+            Skipped = $false
+            Path = $resolvedPath
+            Lines = $lines.ToArray()
+        }
     }
 
     $item = Get-Item -LiteralPath $resolvedPath
     if ($item.PSIsContainer) {
-        throw "Backup evidence path must be a file, not a directory: $resolvedPath"
+        $lines.Add("backup_evidence_supplied=True")
+        $lines.Add("backup_evidence_path=$resolvedPath")
+        $lines.Add("backup_evidence_valid=False")
+        $lines.Add("backup_evidence_error=Path is a directory, not a file.")
+        return [pscustomobject]@{
+            Valid = $false
+            Skipped = $false
+            Path = $resolvedPath
+            Lines = $lines.ToArray()
+        }
     }
     if ($item.Length -le 0) {
-        throw "Backup evidence file is empty: $resolvedPath"
+        $lines.Add("backup_evidence_supplied=True")
+        $lines.Add("backup_evidence_path=$resolvedPath")
+        $lines.Add("backup_evidence_bytes=0")
+        $lines.Add("backup_evidence_valid=False")
+        $lines.Add("backup_evidence_error=File is empty.")
+        return [pscustomobject]@{
+            Valid = $false
+            Skipped = $false
+            Path = $resolvedPath
+            Lines = $lines.ToArray()
+        }
     }
 
-    return $item.FullName
+    $hash = (Get-FileHash -Path $item.FullName -Algorithm SHA256).Hash
+    $lines.Add("backup_evidence_supplied=True")
+    $lines.Add("backup_evidence_path=$($item.FullName)")
+    $lines.Add("backup_evidence_bytes=$($item.Length)")
+    $lines.Add("backup_evidence_sha256=$hash")
+
+    if ($item.Extension.Equals(".json", [System.StringComparison]::OrdinalIgnoreCase)) {
+        try {
+            $json = Get-Content -Path $item.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            $expectedArrays = @(
+                "domains",
+                "sessions",
+                "session_summaries",
+                "open_questions",
+                "output_artifacts",
+                "turns",
+                "memory_cards",
+                "rag_events",
+                "beta_events"
+            )
+            $missing = @()
+            foreach ($name in $expectedArrays) {
+                $count = Get-JsonArrayCount -Json $json -Name $name
+                if ($null -eq $count) {
+                    $missing += $name
+                } else {
+                    $lines.Add("backup_json_${name}_count=$count")
+                }
+            }
+            if ($missing.Count -gt 0) {
+                $lines.Add("backup_evidence_valid=False")
+                $lines.Add("backup_evidence_error=JSON is missing expected AiEarbudMemory backup arrays: $($missing -join ',').")
+                return [pscustomobject]@{
+                    Valid = $false
+                    Skipped = $false
+                    Path = $item.FullName
+                    Lines = $lines.ToArray()
+                }
+            }
+            $lines.Add("backup_evidence_json_shape=AiEarbudMemoryLocalDataExport")
+        } catch {
+            $lines.Add("backup_evidence_valid=False")
+            $lines.Add("backup_evidence_error=JSON parse failed: $($_.Exception.Message)")
+            return [pscustomobject]@{
+                Valid = $false
+                Skipped = $false
+                Path = $item.FullName
+                Lines = $lines.ToArray()
+            }
+        }
+    } else {
+        $lines.Add("backup_evidence_json_shape=not_checked_non_json")
+    }
+
+    $lines.Add("backup_evidence_valid=True")
+    return [pscustomobject]@{
+        Valid = $true
+        Skipped = $false
+        Path = $item.FullName
+        Lines = $lines.ToArray()
+    }
+}
+
+function Write-BackupEvidenceStatus($Status) {
+    foreach ($line in $Status.Lines) {
+        Write-Host $line
+    }
 }
 
 function Add-ReportLine($Lines, $Text) {
@@ -198,7 +324,8 @@ function Write-PreflightReport {
         [hashtable]$Distribution,
         [string]$ReleaseReportPath,
         [string]$DistributionManifestPath,
-        [pscustomobject]$InstalledStatus
+        [pscustomobject]$InstalledStatus,
+        [pscustomobject]$BackupEvidenceStatus
     )
 
     $resolvedPath = Resolve-PreflightReportPath -Path $Path -RepoRoot $RepoRoot
@@ -228,6 +355,11 @@ function Write-PreflightReport {
     Add-ReportLine $lines ""
     Add-ReportLine $lines "[installed_package]"
     foreach ($line in $InstalledStatus.Lines) {
+        Add-ReportLine $lines $line
+    }
+    Add-ReportLine $lines ""
+    Add-ReportLine $lines "[backup_evidence]"
+    foreach ($line in $BackupEvidenceStatus.Lines) {
         Add-ReportLine $lines $line
     }
     Add-ReportLine $lines ""
@@ -334,14 +466,22 @@ Write-Host "SHA256: $hash"
 $installedStatus = Get-InstalledPackageStatus -Adb $adb -Serial $Serial
 Write-InstalledPackageStatus -Status $installedStatus
 
-$backupEvidence = ""
+$backupEvidenceStatus = Get-BackupEvidenceStatus `
+    -Path $BackupEvidencePath `
+    -RepoRoot $repoRoot `
+    -SkipCheck:$SkipBackupEvidenceCheck
+
+if ($BackupEvidencePath -or $SkipBackupEvidenceCheck) {
+    Write-BackupEvidenceStatus -Status $backupEvidenceStatus
+}
+
 if (-not $CheckOnly -and ($AllowKeepDataUninstall -or $AllowDataLossUninstall) -and $installedStatus.Present) {
-    $backupEvidence = Confirm-BackupEvidence `
-        -Path $BackupEvidencePath `
-        -RepoRoot $repoRoot `
-        -SkipCheck:$SkipBackupEvidenceCheck
-    if (-not [string]::IsNullOrWhiteSpace($backupEvidence)) {
-        Write-Host "Backup evidence: $backupEvidence"
+    if (-not $backupEvidenceStatus.Valid) {
+        Write-BackupEvidenceStatus -Status $backupEvidenceStatus
+        throw "A valid backup evidence file is required before uninstall-based signature migration. Export/copy a backup to this computer and pass -BackupEvidencePath, or explicitly pass -SkipBackupEvidenceCheck."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($backupEvidenceStatus.Path)) {
+        Write-Host "Backup evidence accepted: $($backupEvidenceStatus.Path)"
     }
 }
 
@@ -357,7 +497,8 @@ if ($CheckOnly) {
         -Distribution $distribution `
         -ReleaseReportPath $ReleaseReportPath `
         -DistributionManifestPath $DistributionManifestPath `
-        -InstalledStatus $installedStatus
+        -InstalledStatus $installedStatus `
+        -BackupEvidenceStatus $backupEvidenceStatus
 
     Write-Host ""
     Write-Host "CheckOnly is set. No install or uninstall was attempted."
