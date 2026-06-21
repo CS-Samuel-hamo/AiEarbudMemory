@@ -217,7 +217,13 @@ $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'
 $env:AEM_LICENSE_PUBLIC_KEY_BASE64='base64-x509-ec-public-key'
-.\gradlew.bat assembleRelease --no-daemon --max-workers=1
+.\tools\release\build_release_candidate.ps1
+```
+
+For pipeline validation on a machine without signing material:
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
 Do not commit release keystores, passwords, or license private keys. The license public key is safe to ship, but should still be versioned deliberately. The app records whether the current build is debug, unsigned release, or signed release candidate; debug APKs and unsigned release builds stay blocked in commercial-release readiness.

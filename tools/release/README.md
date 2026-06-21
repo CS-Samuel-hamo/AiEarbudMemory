@@ -1,0 +1,53 @@
+# AiEarbudMemory Release Candidate Build
+
+`build_release_candidate.ps1` wraps the release build steps so a candidate is not
+accidentally treated as commercial-ready without signing and a license public key.
+
+## Signed Release Candidate
+
+```powershell
+$env:AEM_RELEASE_STORE_FILE='D:\secure\aiearbudmemory-release.jks'
+$env:AEM_RELEASE_STORE_PASSWORD='store-password'
+$env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
+$env:AEM_RELEASE_KEY_PASSWORD='key-password'
+$env:AEM_LICENSE_PUBLIC_KEY_BASE64=(Get-Content 'D:\secure\license-public-base64.txt' -Raw).Trim()
+
+.\tools\release\build_release_candidate.ps1
+```
+
+The script runs:
+
+- `testDebugUnitTest`
+- `tools/license/test_license_tool.ps1`
+- `assembleRelease`
+- release APK discovery
+- `BuildConfig` checks for `RELEASE_SIGNING_CONFIGURED=true`
+- `BuildConfig` checks for a non-empty license public key
+- a report at `app/build/outputs/release_candidate/release_candidate_report.txt`
+
+## Unsigned Pipeline Validation
+
+Use this only to verify the release build path on a machine without signing
+material:
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowUnsigned
+```
+
+Unsigned output is never a commercial release candidate. It exists to validate
+the Gradle release path and produce a local report.
+
+## Fast Local Check
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
+```
+
+## Safety Rules
+
+- Do not commit keystores, passwords, license private keys, generated licenses,
+  or customer ledgers.
+- The license public key can be built into the app, but should be rotated and
+  versioned deliberately.
+- Signed APK readiness does not replace store/legal review, crash-free
+  monitoring, payment/refund handling, or support processes.

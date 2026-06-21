@@ -495,7 +495,13 @@ $env:AEM_RELEASE_STORE_PASSWORD='store-password'
 $env:AEM_RELEASE_KEY_ALIAS='aiearbudmemory'
 $env:AEM_RELEASE_KEY_PASSWORD='key-password'
 $env:AEM_LICENSE_PUBLIC_KEY_BASE64='base64-x509-ec-public-key'
-.\gradlew.bat assembleRelease --no-daemon --max-workers=1
+.\tools\release\build_release_candidate.ps1
+```
+
+Unsigned pipeline validation must be explicit:
+
+```powershell
+.\tools\release\build_release_candidate.ps1 -AllowUnsigned -SkipTests
 ```
 
 Debug APK:
