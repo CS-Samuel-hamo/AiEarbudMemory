@@ -262,7 +262,10 @@ latest backup evidence from the old debuggable install with:
 
 The helper is read-only: it uses ADB `run-as` to copy the latest
 `files/exports/aiearbudmemory-export-*.json` file and writes a local collection
-report under `app\build\outputs\backup_evidence\<timestamp>`.
+report under `app\build\outputs\backup_evidence\<timestamp>`. If no JSON export
+exists but `run-as` can read the old debug install, it falls back to a raw Room
+database `.tar` backup. Treat that `.tar` as migration safety evidence, not as a
+user-facing JSON import.
 
 ## Store Review Pack
 

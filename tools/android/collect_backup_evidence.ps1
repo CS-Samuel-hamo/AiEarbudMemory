@@ -2,7 +2,8 @@ param(
     [string]$Serial = "",
     [string]$OutputDir = "",
     [string]$PackageName = "com.aiearbudmemory",
-    [string]$RemoteFile = ""
+    [string]$RemoteFile = "",
+    [switch]$JsonOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -86,6 +87,96 @@ function Add-Line($Lines, $Text) {
     [void]$Lines.Add($Text)
 }
 
+function Quote-ProcessArgument($Value) {
+    if ($Value -notmatch '[\s"]') {
+        return $Value
+    }
+    return '"' + ($Value -replace '\\(?=\\*")', '$0$0' -replace '"', '\"') + '"'
+}
+
+function Invoke-AdbRawToFile {
+    param(
+        [string]$Adb,
+        [string]$Serial,
+        [string[]]$AdbArgs,
+        [string]$OutputPath
+    )
+
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $Adb
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $allArgs = @("-s", $Serial) + $AdbArgs
+    $psi.Arguments = ($allArgs | ForEach-Object { Quote-ProcessArgument $_ }) -join " "
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    $outputDir = Split-Path -Parent $OutputPath
+    New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
+    $fileStream = [System.IO.File]::Create($OutputPath)
+    try {
+        [void]$process.Start()
+        $process.StandardOutput.BaseStream.CopyTo($fileStream)
+        $stderr = $process.StandardError.ReadToEnd()
+        $process.WaitForExit()
+        return [pscustomobject]@{
+            ExitCode = $process.ExitCode
+            Error = $stderr
+        }
+    } finally {
+        $fileStream.Dispose()
+        if (-not $process.HasExited) {
+            $process.Kill()
+        }
+        $process.Dispose()
+    }
+}
+
+function Collect-RawDatabaseBackup {
+    param(
+        [string]$Adb,
+        [string]$Serial,
+        [string]$PackageName,
+        [string]$OutputDir,
+        [System.Collections.Generic.List[string]]$ReportLines
+    )
+
+    $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $target = Join-Path $OutputDir "aiearbudmemory-raw-db-backup-$timestamp.tar"
+    $tar = Invoke-AdbRawToFile `
+        -Adb $Adb `
+        -Serial $Serial `
+        -AdbArgs @("exec-out", "run-as", $PackageName, "tar", "-cf", "-", "databases") `
+        -OutputPath $target
+
+    $item = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+    if ($tar.ExitCode -ne 0 -or -not $item -or $item.Length -le 0) {
+        Add-Line $ReportLines "raw_database_backup_status=failed"
+        Add-Line $ReportLines "raw_database_backup_error=$($tar.Error)"
+        if ($item -and $item.Length -le 0) {
+            Remove-Item -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue
+        }
+        return $null
+    }
+
+    $hash = (Get-FileHash -Path $item.FullName -Algorithm SHA256).Hash
+    Add-Line $ReportLines "raw_database_backup_status=collected"
+    Add-Line $ReportLines "raw_database_backup_file=$($item.FullName)"
+    Add-Line $ReportLines "raw_database_backup_bytes=$($item.Length)"
+    Add-Line $ReportLines "raw_database_backup_sha256=$hash"
+    Add-Line $ReportLines "backup_evidence_valid=True"
+    Add-Line $ReportLines "backup_evidence_type=raw_room_database_tar"
+    Add-Line $ReportLines "install_argument=-BackupEvidencePath `"$($item.FullName)`""
+
+    return [pscustomobject]@{
+        File = $item.FullName
+        Sha256 = $hash
+        Bytes = $item.Length
+    }
+}
+
 $repoRoot = Resolve-RepoRoot
 Set-Location $repoRoot
 $adb = Resolve-Adb
@@ -166,9 +257,36 @@ if ([string]::IsNullOrWhiteSpace($RemoteFile)) {
     )
     Add-Line $reportLines "status=no_json_backup_found"
     Add-Line $reportLines "exports_listing=$($listing.Output -replace [Environment]::NewLine, ' | ')"
+    if ($JsonOnly) {
+        Add-Line $reportLines "manual_next_step=Open the old app, go to Library -> JSON backup or Settings -> Privacy/export -> Export local data, then rerun this script."
+        Write-CollectionReport -Path $reportPath -Lines $reportLines
+        Write-Host "No aiearbudmemory-export-*.json file was found in $PackageName files/exports."
+        Write-Host "Report: $reportPath"
+        Write-Host "Manual next step: in the old app tap Library -> JSON backup, then rerun this script."
+        exit 5
+    }
+
+    Add-Line $reportLines "fallback=raw_room_database_tar"
+    $rawBackup = Collect-RawDatabaseBackup `
+        -Adb $adb `
+        -Serial $Serial `
+        -PackageName $PackageName `
+        -OutputDir $resolvedOutputDir `
+        -ReportLines $reportLines
+    if ($rawBackup) {
+        Write-CollectionReport -Path $reportPath -Lines $reportLines
+        Write-Host "No JSON backup was found, so a raw Room database backup was collected instead."
+        Write-Host "File: $($rawBackup.File)"
+        Write-Host "SHA256: $($rawBackup.Sha256)"
+        Write-Host "Report: $reportPath"
+        Write-Host "Use this with install_signed_beta_apk.ps1:"
+        Write-Host "  -BackupEvidencePath `"$($rawBackup.File)`""
+        exit 0
+    }
+
     Add-Line $reportLines "manual_next_step=Open the old app, go to Library -> JSON backup or Settings -> Privacy/export -> Export local data, then rerun this script."
     Write-CollectionReport -Path $reportPath -Lines $reportLines
-    Write-Host "No aiearbudmemory-export-*.json file was found in $PackageName files/exports."
+    Write-Host "No JSON backup was found and raw database collection failed."
     Write-Host "Report: $reportPath"
     Write-Host "Manual next step: in the old app tap Library -> JSON backup, then rerun this script."
     exit 5

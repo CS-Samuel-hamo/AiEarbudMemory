@@ -290,6 +290,12 @@ function Get-BackupEvidenceStatus {
             }
         }
     } else {
+        if ($item.Extension.Equals(".tar", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $lines.Add("backup_evidence_type=raw_room_database_tar")
+            $lines.Add("backup_evidence_warning=Raw database backup is migration evidence, not a user-facing JSON import.")
+        } else {
+            $lines.Add("backup_evidence_type=non_json_file")
+        }
         $lines.Add("backup_evidence_json_shape=not_checked_non_json")
     }
 

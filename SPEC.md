@@ -633,4 +633,7 @@ The collection helper must use ADB `run-as` only for read-only access to the old
 debuggable app's `files/exports/aiearbudmemory-export-*.json` files. It must
 not install, uninstall, delete, or mutate phone data. If `run-as` is unavailable
 or no JSON export exists, it must write a report and instruct the tester to
-export/copy the JSON manually.
+export/copy the JSON manually. When `run-as` is available but no JSON export
+exists, it may collect a raw Room database `.tar` backup from the old app's
+`databases` directory as migration evidence; the report must clearly mark that
+this is not a user-facing JSON import.

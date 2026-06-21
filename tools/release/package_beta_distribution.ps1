@@ -191,7 +191,7 @@ $handout = @(
     "",
     "1. Run tools/android/install_signed_beta_apk.ps1 with -CheckOnly and this distribution_manifest.txt before installing.",
     "2. If an older app is already installed, export/copy a backup first. Prefer the full local JSON backup export; newer builds expose it as Library -> Share JSON or Save JSON.",
-    "3. Run tools/android/collect_backup_evidence.ps1 to pull and validate the latest JSON backup when the old install is debuggable; otherwise copy the JSON manually.",
+    "3. Run tools/android/collect_backup_evidence.ps1 to pull and validate the latest JSON backup when the old install is debuggable. If no JSON exists, it can collect a raw Room database .tar as migration evidence.",
     "4. Install this exact APK with tools/android/install_signed_beta_apk.ps1 and -BackupEvidencePath, then confirm the SHA256 if the file was transferred.",
     "5. Open Settings and run provider checks, or keep MOCK_MODE for offline workflow testing.",
     "6. Create a real learning domain.",

@@ -359,4 +359,9 @@ If the old app can still open, tap `资料库 -> 分享 JSON` or
 .\tools\android\collect_backup_evidence.ps1
 ```
 
+If no JSON export exists but the old debuggable app still allows ADB `run-as`,
+the collector falls back to a raw Room database `.tar` evidence file. This is
+acceptable as migration safety evidence, but JSON remains the preferred
+user-readable backup.
+
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.
