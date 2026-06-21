@@ -637,3 +637,16 @@ export/copy the JSON manually. When `run-as` is available but no JSON export
 exists, it may collect a raw Room database `.tar` backup from the old app's
 `databases` directory as migration evidence; the report must clearly mark that
 this is not a user-facing JSON import.
+
+Post-install verification:
+
+```powershell
+.\tools\android\verify_signed_beta_install.ps1 `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+```
+
+The verification helper must read the installed package path, compare the
+installed `base.apk` SHA256 with the distribution manifest when Android allows
+it, record package version/signing metadata, optionally launch `MainActivity`,
+and write a phone verification report. It must not install, uninstall, clear
+app data, or mutate user data.

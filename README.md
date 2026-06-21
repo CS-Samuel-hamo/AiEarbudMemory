@@ -364,4 +364,12 @@ the collector falls back to a raw Room database `.tar` evidence file. This is
 acceptable as migration safety evidence, but JSON remains the preferred
 user-readable backup.
 
+After installing the signed Beta, verify the phone package against the
+distribution manifest:
+
+```powershell
+.\tools\android\verify_signed_beta_install.ps1 `
+  -DistributionManifestPath "D:\path\to\distribution_manifest.txt"
+```
+
 If ADB shows `unauthorized`, approve USB debugging on the phone. If no prompt appears, revoke USB debugging authorizations in Android Developer Options, reconnect USB, and run `adb devices` again.
