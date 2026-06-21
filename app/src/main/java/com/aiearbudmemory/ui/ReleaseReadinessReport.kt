@@ -1,0 +1,131 @@
+package com.aiearbudmemory.ui
+
+enum class ReleaseReadinessStatus(val label: String) {
+    Pass("通过"),
+    Warn("提醒"),
+    Block("阻塞")
+}
+
+data class ReleaseReadinessItem(
+    val title: String,
+    val status: ReleaseReadinessStatus,
+    val detail: String,
+    val blocksBeta: Boolean,
+    val blocksCommercial: Boolean
+)
+
+data class ReleaseReadinessReport(
+    val betaReady: Boolean,
+    val commercialReady: Boolean,
+    val headline: String,
+    val nextAction: String,
+    val items: List<ReleaseReadinessItem>
+)
+
+internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
+    val loopReport = firstLoopCompletionReport()
+    val providerGuide = providerVerificationGuide()
+    val providerReadyForBeta = providerSettings.mockMode || providerGuide.readyForRealProviderTest
+    val prototypeTts = providerSettings.usesPrototypePiperTts()
+
+    val items = listOf(
+        ReleaseReadinessItem(
+            title = "首轮学习闭环",
+            status = if (loopReport.isComplete) ReleaseReadinessStatus.Pass else ReleaseReadinessStatus.Block,
+            detail = if (loopReport.isComplete) {
+                "本机已完成 ${loopReport.completedCount}/${loopReport.totalCount}：领域、对话、摘要、记忆、成果、导出和继续上次。"
+            } else {
+                "本机仅完成 ${loopReport.completedCount}/${loopReport.totalCount}。${loopReport.nextAction}"
+            },
+            blocksBeta = true,
+            blocksCommercial = true
+        ),
+        ReleaseReadinessItem(
+            title = "Provider 路线",
+            status = when {
+                providerGuide.readyForRealProviderTest -> ReleaseReadinessStatus.Pass
+                providerSettings.mockMode -> ReleaseReadinessStatus.Warn
+                else -> ReleaseReadinessStatus.Block
+            },
+            detail = if (providerSettings.mockMode) {
+                "Mock/本地路线可测学习闭环，但真实 LLM 尚未验证。${providerGuide.nextAction}"
+            } else {
+                "${providerGuide.llmStatus}；${providerGuide.searchStatus}。${providerGuide.nextAction}"
+            },
+            blocksBeta = !providerReadyForBeta,
+            blocksCommercial = false
+        ),
+        ReleaseReadinessItem(
+            title = "TTS 商业路线",
+            status = if (prototypeTts) ReleaseReadinessStatus.Block else ReleaseReadinessStatus.Pass,
+            detail = providerSettings.ttsReleaseWarning()
+                ?: "当前使用 Android 系统 TTS，默认路线不捆绑原型语音资产。",
+            blocksBeta = prototypeTts,
+            blocksCommercial = prototypeTts
+        ),
+        ReleaseReadinessItem(
+            title = "问题报告导出",
+            status = ReleaseReadinessStatus.Pass,
+            detail = "设置页可手动导出带首轮闭环、Provider、音频、RAG、Beta 事件和脱敏上下文的问题报告。",
+            blocksBeta = false,
+            blocksCommercial = false
+        ),
+        ReleaseReadinessItem(
+            title = "Free/Pro 边界",
+            status = ReleaseReadinessStatus.Pass,
+            detail = "Free 本地限制、Pro 本地解锁、Free 导出尾注和 Pro 纯净导出已可验证；Pro 不包含模型额度或云同步。",
+            blocksBeta = false,
+            blocksCommercial = false
+        ),
+        ReleaseReadinessItem(
+            title = "隐私与密钥",
+            status = ReleaseReadinessStatus.Pass,
+            detail = "长期记忆需用户确认；导出和报告会脱敏常见 API key/token；Provider 密钥走本地 SecretStore。",
+            blocksBeta = false,
+            blocksCommercial = false
+        ),
+        ReleaseReadinessItem(
+            title = "生产支付/授权",
+            status = ReleaseReadinessStatus.Block,
+            detail = "当前只有本地 Beta Pro 激活码；正式销售仍需商店支付、签名 license 或服务端校验方案。",
+            blocksBeta = false,
+            blocksCommercial = true
+        ),
+        ReleaseReadinessItem(
+            title = "发布签名与商店合规",
+            status = ReleaseReadinessStatus.Block,
+            detail = "当前是 debug APK；正式发布仍需 release 签名、版本策略、隐私合规文本和应用商店材料。",
+            blocksBeta = false,
+            blocksCommercial = true
+        ),
+        ReleaseReadinessItem(
+            title = "崩溃率监控",
+            status = ReleaseReadinessStatus.Block,
+            detail = "当前支持本地崩溃捕获和手动导出；正式发布仍缺版本分布、crash-free 指标和生产级崩溃监控。",
+            blocksBeta = false,
+            blocksCommercial = true
+        )
+    )
+
+    val betaReady = items.none { it.blocksBeta && it.status == ReleaseReadinessStatus.Block }
+    val commercialReady = items.none { it.blocksCommercial && it.status == ReleaseReadinessStatus.Block }
+    val nextAction = items.firstOrNull { it.blocksBeta && it.status == ReleaseReadinessStatus.Block }?.let {
+        "下一步：${it.title} - ${it.detail}"
+    } ?: items.firstOrNull { it.status == ReleaseReadinessStatus.Warn }?.let {
+        "下一步：${it.title} - ${it.detail}"
+    } ?: items.firstOrNull { it.blocksCommercial && it.status == ReleaseReadinessStatus.Block }?.let {
+        "下一步：${it.title} - ${it.detail}"
+    } ?: "下一步：开始小规模付费意愿测试。"
+
+    return ReleaseReadinessReport(
+        betaReady = betaReady,
+        commercialReady = commercialReady,
+        headline = when {
+            commercialReady -> "可准备正式商业发布"
+            betaReady -> "本机 Beta 试测闭环已通过，仍非正式商业发布"
+            else -> "本机 Beta 试测闭环未完成"
+        },
+        nextAction = nextAction,
+        items = items
+    )
+}

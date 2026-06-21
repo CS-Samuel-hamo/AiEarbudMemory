@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.aar binary
+*.apk binary
+*.bz2 binary
+*.fst binary
+*.jar binary
+*.onnx binary
+*.onnx_data binary
+*.zip binary
+app/src/main/assets/models/sensevoice-int8/model.int8.onnx filter=lfs diff=lfs merge=lfs -text
+app/libs/sherpa-onnx-1.13.3.aar filter=lfs diff=lfs merge=lfs -text

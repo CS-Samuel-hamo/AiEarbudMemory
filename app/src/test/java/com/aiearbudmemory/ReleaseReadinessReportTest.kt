@@ -1,0 +1,188 @@
+package com.aiearbudmemory
+
+import com.aiearbudmemory.data.BetaEventEntity
+import com.aiearbudmemory.data.DomainEntity
+import com.aiearbudmemory.data.MemoryCardEntity
+import com.aiearbudmemory.data.OutputArtifactEntity
+import com.aiearbudmemory.data.SessionSummaryEntity
+import com.aiearbudmemory.data.TurnEntity
+import com.aiearbudmemory.settings.ProviderSettings
+import com.aiearbudmemory.ui.MainUiState
+import com.aiearbudmemory.ui.ReleaseReadinessStatus
+import com.aiearbudmemory.ui.releaseReadinessReport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReleaseReadinessReportTest {
+    @Test
+    fun emptyStateBlocksBetaOnFirstLoop() {
+        val report = MainUiState().releaseReadinessReport()
+
+        assertFalse(report.betaReady)
+        assertFalse(report.commercialReady)
+        assertTrue(report.headline.contains("未完成"))
+        assertTrue(report.nextAction.contains("首轮学习闭环"))
+    }
+
+    @Test
+    fun completeMockLoopIsBetaReadyButNotCommercialReady() {
+        val report = completeLoopState().releaseReadinessReport()
+
+        assertTrue(report.betaReady)
+        assertFalse(report.commercialReady)
+        assertTrue(report.headline.contains("Beta"))
+        assertEquals(
+            ReleaseReadinessStatus.Warn,
+            report.items.first { it.title == "Provider 路线" }.status
+        )
+        assertEquals(
+            ReleaseReadinessStatus.Block,
+            report.items.first { it.title == "生产支付/授权" }.status
+        )
+    }
+
+    @Test
+    fun prototypePiperTtsBlocksBetaAndCommercialReadiness() {
+        val report = completeLoopState(
+            providerSettings = ProviderSettings(
+                ttsProvider = ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE
+            )
+        ).releaseReadinessReport()
+
+        val ttsItem = report.items.first { it.title == "TTS 商业路线" }
+        assertFalse(report.betaReady)
+        assertFalse(report.commercialReady)
+        assertEquals(ReleaseReadinessStatus.Block, ttsItem.status)
+        assertTrue(ttsItem.blocksBeta)
+        assertTrue(ttsItem.detail.contains("原型"))
+    }
+
+    @Test
+    fun incompleteRealProviderSelfTestBlocksBetaEvenWithCompletedLoop() {
+        val report = completeLoopState(
+            providerSettings = ProviderSettings(
+                mockMode = false,
+                llmBaseUrl = ProviderSettings.DEEPSEEK_OPENAI_BASE_URL,
+                llmApiKey = "secret",
+                llmModel = ProviderSettings.DEEPSEEK_RECOMMENDED_MODEL
+            ),
+            mockMode = false
+        ).releaseReadinessReport()
+
+        val providerItem = report.items.first { it.title == "Provider 路线" }
+        assertFalse(report.betaReady)
+        assertEquals(ReleaseReadinessStatus.Block, providerItem.status)
+        assertTrue(providerItem.blocksBeta)
+        assertTrue(providerItem.detail.contains("真实 LLM"))
+    }
+
+    private fun completeLoopState(
+        providerSettings: ProviderSettings = ProviderSettings(),
+        mockMode: Boolean = providerSettings.mockMode
+    ) = MainUiState(
+        activeDomainId = DOMAIN_ID,
+        domains = listOf(domain()),
+        turns = listOf(userTurn()),
+        sessionSummaries = listOf(summary()),
+        allMemories = listOf(memory()),
+        outputArtifacts = listOf(artifact()),
+        betaEvents = listOf(
+            event("artifact_exported", 6L),
+            event("continue_last_used", 7L)
+        ),
+        providerSettings = providerSettings,
+        mockMode = mockMode,
+        providerConfigErrors = providerSettings.validationErrors()
+    )
+
+    private fun domain() = DomainEntity(
+        id = DOMAIN_ID,
+        name = "AI 耳机",
+        description = "",
+        learningGoal = "学习 AI 耳机",
+        currentQuestion = "",
+        keywords = "AI 耳机",
+        status = "active",
+        createdAt = 1L,
+        updatedAt = 1L,
+        lastActiveAt = 1L
+    )
+
+    private fun userTurn() = TurnEntity(
+        id = "turn-1",
+        sessionId = "session-1",
+        role = "user",
+        content = "我想系统学习 AI 耳机",
+        audioUri = null,
+        providerKind = null,
+        providerModel = null,
+        latencyMs = null,
+        createdAt = 2L
+    )
+
+    private fun summary() = SessionSummaryEntity(
+        id = "summary-1",
+        sessionId = "session-1",
+        domainId = DOMAIN_ID,
+        title = "AI 耳机摘要",
+        summary = "讨论了 AI 耳机。",
+        keyTakeaways = "普通蓝牙耳机可作为入口",
+        openQuestions = "下一步？",
+        nextQuestions = "继续深化",
+        nextActions = "生成问题树",
+        sourceTurnIds = "turn-1",
+        createdAt = 3L,
+        updatedAt = 3L
+    )
+
+    private fun memory() = MemoryCardEntity(
+        id = "memory-1",
+        domainId = DOMAIN_ID,
+        type = "concept",
+        title = "AI 耳机入口",
+        summary = "普通蓝牙耳机作为 AI 入口。",
+        content = "普通蓝牙耳机可以通过 Android 通信音频成为 AI 学习入口。",
+        keywords = "AI 耳机,蓝牙耳机",
+        topics = "产品定位",
+        entities = "AiEarbudMemory",
+        projectTag = "AI 耳机",
+        embeddingStatus = "pending",
+        sourceSessionId = "session-1",
+        sourceTurnId = "turn-1",
+        sourceTurnIds = "turn-1",
+        confidence = 1.0f,
+        userPinned = false,
+        isArchived = false,
+        createdAt = 4L,
+        updatedAt = 4L,
+        lastUsedAt = null
+    )
+
+    private fun artifact() = OutputArtifactEntity(
+        id = "artifact-1",
+        domainId = DOMAIN_ID,
+        type = "study_note",
+        title = "AI 耳机学习笔记",
+        content = "# AI 耳机学习笔记",
+        sourceSessionIds = "session-1",
+        sourceMemoryIds = "memory-1",
+        status = "exported",
+        createdAt = 5L,
+        updatedAt = 6L
+    )
+
+    private fun event(name: String, createdAt: Long) = BetaEventEntity(
+        id = "event-$name-$createdAt",
+        name = name,
+        domainId = DOMAIN_ID,
+        sessionId = "session-1",
+        metadata = "",
+        createdAt = createdAt
+    )
+
+    private companion object {
+        const val DOMAIN_ID = "domain-ai-earbud"
+    }
+}

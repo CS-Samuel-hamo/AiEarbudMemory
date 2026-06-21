@@ -1,0 +1,16 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.venv/
+/models/
+/local_models/
+/model_cache/
+/tools/local_models/
+recovered/
+_recovery/
+*.apk
+hs_err_pid*.log
+
