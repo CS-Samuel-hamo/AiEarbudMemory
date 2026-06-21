@@ -142,19 +142,19 @@ Invoke-Step "Run release environment preflight" {
 $auditStatus = if ($UnsignedValidation) {
     "skipped_unsigned_validation"
 } else {
-    $auditArgs = @(
-        "-ReleaseReportPath", $releaseReportPath,
-        "-DistributionManifestPath", $distributionManifestPath,
-        "-StoreReviewPackDir", $storeReviewPackDir
-    )
+    $auditParams = @{
+        ReleaseReportPath = $releaseReportPath
+        DistributionManifestPath = $distributionManifestPath
+        StoreReviewPackDir = $storeReviewPackDir
+    }
     if (-not [string]::IsNullOrWhiteSpace($LedgerDir)) {
-        $auditArgs += @("-LedgerDir", $LedgerDir)
+        $auditParams["LedgerDir"] = $LedgerDir
     }
     if (-not [string]::IsNullOrWhiteSpace($TesterLabel)) {
-        $auditArgs += @("-TesterLabel", $TesterLabel)
+        $auditParams["TesterLabel"] = $TesterLabel
     }
     Invoke-Step "Run beta release audit" {
-        & .\tools\release\audit_beta_release.ps1 @auditArgs
+        & .\tools\release\audit_beta_release.ps1 @auditParams
     }
     "completed"
 }
