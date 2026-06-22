@@ -552,7 +552,16 @@ if ($install.ExitCode -ne 0) {
         $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "-k", "com.aiearbudmemory")
         Write-Host $uninstall.Output
         if ($uninstall.ExitCode -ne 0) {
-            throw "adb uninstall -k failed with exit code $($uninstall.ExitCode)"
+            $requiresCmdPackage = $uninstall.Output -match "cmd package uninstall -k"
+            if (-not $requiresCmdPackage) {
+                throw "adb uninstall -k failed with exit code $($uninstall.ExitCode)"
+            }
+            Write-Warning "This device requires 'adb shell cmd package uninstall -k'. Retrying the keep-data uninstall path."
+            $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "cmd", "package", "uninstall", "-k", "com.aiearbudmemory")
+            Write-Host $uninstall.Output
+            if ($uninstall.ExitCode -ne 0) {
+                throw "adb shell cmd package uninstall -k failed with exit code $($uninstall.ExitCode)"
+            }
         }
         $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apk.FullName)
         Write-Host $install.Output

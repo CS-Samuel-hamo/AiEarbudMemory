@@ -2504,10 +2504,15 @@ private fun LibraryOverviewPanel(
                         "成果" to "$artifactCount"
                     )
                 )
-                ArtifactTemplateSelector(state, viewModel, compact = true)
-                Button(onClick = requestMaterialImport, modifier = Modifier.fillMaxWidth()) {
-                    Text("\u5bfc\u5165\u8d44\u6599")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = requestJsonBackupImport, modifier = Modifier.weight(1f)) {
+                        Text("导入 JSON")
+                    }
+                    OutlinedButton(onClick = requestMaterialImport, modifier = Modifier.weight(1f)) {
+                        Text("\u5bfc\u5165\u8d44\u6599")
+                    }
                 }
+                ArtifactTemplateSelector(state, viewModel, compact = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = viewModel::exportActiveDomainMarkdownBundle, modifier = Modifier.weight(1f)) {
                         Text("导出领域包")
@@ -2533,11 +2538,8 @@ private fun LibraryOverviewPanel(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.fillMaxWidth()) {
                         Text("导出到本机")
-                    }
-                    OutlinedButton(onClick = requestJsonBackupImport, modifier = Modifier.weight(1f)) {
-                        Text("导入 JSON")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
