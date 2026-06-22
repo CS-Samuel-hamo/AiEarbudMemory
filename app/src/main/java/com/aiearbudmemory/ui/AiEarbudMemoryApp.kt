@@ -16,10 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -132,7 +139,12 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
                     NavigationBarItem(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
-                        icon = {},
+                        icon = {
+                            Icon(
+                                imageVector = tab.icon(),
+                                contentDescription = tab.label
+                            )
+                        },
                         label = { Text(tab.label) }
                     )
                 }
@@ -162,6 +174,14 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
             }
         }
     }
+}
+
+private fun AppTab.icon() = when (this) {
+    AppTab.Home -> Icons.Filled.Home
+    AppTab.Conversation -> Icons.Filled.Create
+    AppTab.Domain -> Icons.Filled.Star
+    AppTab.Library -> Icons.Filled.List
+    AppTab.Settings -> Icons.Filled.Settings
 }
 
 @Composable
