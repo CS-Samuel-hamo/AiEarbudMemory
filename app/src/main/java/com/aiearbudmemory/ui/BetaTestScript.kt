@@ -100,7 +100,7 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
         ),
         step(
             id = "provider",
-            title = "Provider/LLM",
+            title = "AI 配置",
             actionLabel = "打开设置",
             instruction = "在设置页使用试用/本地路线，或保存并测试真实 LLM 和搜索。",
             autoPassed = providerPassed,

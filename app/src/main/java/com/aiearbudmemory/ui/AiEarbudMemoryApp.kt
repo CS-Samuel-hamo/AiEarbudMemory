@@ -2035,7 +2035,7 @@ private fun DomainDashboardHero(
     artifacts: Int,
     viewModel: MainViewModel
 ) {
-    SectionTitle("领域 Dashboard")
+    SectionTitle("领域概览")
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)

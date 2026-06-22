@@ -40,7 +40,7 @@ class ReleaseReadinessReportTest {
         assertTrue(report.headline.contains("Beta"))
         assertEquals(
             ReleaseReadinessStatus.Warn,
-            report.items.first { it.title == "Provider 路线" }.status
+            report.items.first { it.title == "AI 配置路线" }.status
         )
         assertEquals(
             ReleaseReadinessStatus.Block,
@@ -238,7 +238,7 @@ class ReleaseReadinessReportTest {
             mockMode = false
         ).releaseReadinessReport()
 
-        val providerItem = report.items.first { it.title == "Provider 路线" }
+        val providerItem = report.items.first { it.title == "AI 配置路线" }
         assertFalse(report.betaReady)
         assertEquals(ReleaseReadinessStatus.Block, providerItem.status)
         assertTrue(providerItem.blocksBeta)

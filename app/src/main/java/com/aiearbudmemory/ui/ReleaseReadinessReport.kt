@@ -69,7 +69,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
             blocksCommercial = false
         ),
         ReleaseReadinessItem(
-            title = "Provider 路线",
+            title = "AI 配置路线",
             status = when {
                 providerGuide.readyForRealProviderTest -> ReleaseReadinessStatus.Pass
                 providerSettings.mockMode -> ReleaseReadinessStatus.Warn
