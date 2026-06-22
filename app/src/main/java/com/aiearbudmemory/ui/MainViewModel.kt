@@ -3257,6 +3257,10 @@ class MainViewModel(
     private fun StringBuilder.appendBetaMetrics(state: MainUiState) {
         appendLine("[beta_metrics]")
         appendLine("tracked_events=${state.betaEvents.size}")
+        appendLine("home_goal_selected=${state.betaEvents.countByName("home_goal_selected")}")
+        appendLine("home_goal_learning_domain=${state.betaEvents.countByMetadata("home_goal_selected", "goal=learning_domain")}")
+        appendLine("home_goal_discussion_capture=${state.betaEvents.countByMetadata("home_goal_selected", "goal=discussion_capture")}")
+        appendLine("home_goal_idea_organizing=${state.betaEvents.countByMetadata("home_goal_selected", "goal=idea_organizing")}")
         appendLine("domain_created=${state.betaEvents.countByName("domain_created")}")
         appendLine("conversation_sent=${state.betaEvents.countByName("conversation_sent")}")
         appendLine("session_summarized=${state.betaEvents.countByName("session_summarized")}")
@@ -3373,6 +3377,9 @@ class MainViewModel(
 
     private fun List<BetaEventEntity>.countByName(name: String): Int =
         count { it.name == name }
+
+    private fun List<BetaEventEntity>.countByMetadata(name: String, metadataToken: String): Int =
+        count { it.name == name && it.metadata.contains(metadataToken) }
 
     private fun List<BetaEventEntity>.countByNames(vararg names: String): Int {
         val wanted = names.toSet()

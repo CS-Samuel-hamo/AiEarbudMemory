@@ -1585,6 +1585,10 @@ private fun BetaMetricsPanel(state: MainUiState, viewModel: MainViewModel) {
     val voiceIssues = events.countByNames("voice_round_failed", "voice_round_short_capture", "voice_turn_ignored")
     val artifactGenerated = events.countByName("artifact_generated")
     val artifactExported = events.countByName("artifact_exported")
+    val goalSelections = events.countByName("home_goal_selected")
+    val learningGoalSelections = events.countByMetadata("home_goal_selected", "goal=learning_domain")
+    val discussionGoalSelections = events.countByMetadata("home_goal_selected", "goal=discussion_capture")
+    val ideaGoalSelections = events.countByMetadata("home_goal_selected", "goal=idea_organizing")
     val domainBundleExported = events.countByName(DOMAIN_BUNDLE_EXPORTED_EVENT)
     val markdownFolderExported = events.countByName(DOMAIN_MARKDOWN_FOLDER_EXPORTED_EVENT)
     val markdownZipShared = events.countByName(DOMAIN_MARKDOWN_ZIP_SHARED_EVENT)
@@ -1612,6 +1616,14 @@ private fun BetaMetricsPanel(state: MainUiState, viewModel: MainViewModel) {
                     "首个成果" to state.firstOutputMinutesLabel(),
                     "生成" to "$artifactGenerated",
                     "成果导出" to "$artifactExported"
+                )
+            )
+            InlineMetricRow(
+                items = listOf(
+                    "目标入口" to "$goalSelections",
+                    "学领域" to "$learningGoalSelections",
+                    "记讨论" to "$discussionGoalSelections",
+                    "整想法" to "$ideaGoalSelections"
                 )
             )
             InlineMetricRow(
@@ -1683,6 +1695,9 @@ private fun BetaMetricSignal(title: String, body: String) {
 
 private fun List<BetaEventEntity>.countByName(name: String): Int =
     count { it.name == name }
+
+private fun List<BetaEventEntity>.countByMetadata(name: String, metadataToken: String): Int =
+    count { it.name == name && it.metadata.contains(metadataToken) }
 
 private fun List<BetaEventEntity>.countByNames(vararg names: String): Int {
     val wanted = names.toSet()
