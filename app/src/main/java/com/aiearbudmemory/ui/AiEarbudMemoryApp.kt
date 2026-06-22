@@ -3049,12 +3049,6 @@ private fun SettingsScreen(
             CommercialEntitlementPanel(state, viewModel)
         }
         item {
-            BetaReadinessPanel(state, viewModel)
-        }
-        item {
-            BetaMetricsPanel(state, viewModel)
-        }
-        item {
             PrivacyDisclosurePanel(state, viewModel, draftSettings)
         }
         item {
@@ -3212,7 +3206,7 @@ private fun SettingsScreen(
             ) {
                 Column {
                     Text("高级设置", fontWeight = FontWeight.SemiBold)
-                    Text(if (showAdvanced) "显示 API 细节、本地/云端路线和 Prompt" else "隐藏工程配置")
+                    Text(if (showAdvanced) "显示 API 细节、发布检查、测试指标和 Prompt" else "只显示日常配置")
                 }
                 Switch(checked = showAdvanced, onCheckedChange = { showAdvanced = it })
             }
@@ -3305,6 +3299,12 @@ private fun SettingsScreen(
                     }
                 )
             }
+        }
+        if (showAdvanced) item {
+            BetaReadinessPanel(state, viewModel)
+        }
+        if (showAdvanced) item {
+            BetaMetricsPanel(state, viewModel)
         }
         if (showAdvanced && useCloudStt) {
             item {
