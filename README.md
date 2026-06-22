@@ -92,7 +92,7 @@ Implemented:
 - Settings includes local commercial-validation buttons for Pro buy-once willingness, not-enough-value feedback, and Plus interest in cloud sync/templates.
 - Settings explains the Free export footer policy so users can tell why Pro produces clean Markdown.
 - Settings includes quick setup presets for the recommended beta route: local STT, local Embedding, Android system TTS, DeepSeek/OpenAI-compatible LLM, research prompt, and DuckDuckGo search without a search API key.
-- Settings includes an LLM self-test button that saves the draft configuration, runs the same provider route used by conversations, and clearly distinguishes Mock success from real API success or failure.
+- Settings includes an LLM self-test button that saves the draft configuration, runs the same provider route used by conversations, and clearly distinguishes trial-mode success from real API success or failure.
 - Settings includes a Web Search self-test button that saves the draft configuration, runs the same search provider route used by conversations, and reports source count plus cross-check status.
 - Settings includes a Beta readiness panel that separates what can be tested now, what blocks commercial release, provider self-test status, the recommended tester script, and the manual beta problem-report export path. The readiness panel blocks real-phone Beta readiness when the app is still a debug, old, or unsigned release build.
 - Settings includes a release hardening checklist that distinguishes local Beta readiness from formal commercial-release blockers such as payment/licensing, release signing, legal review, store compliance, and crash monitoring.
@@ -116,7 +116,7 @@ Implemented:
 - Local SenseVoice STT, local BGE-small-zh embedding, Android system TTS as the default route, and an optional local Piper TTS prototype path.
 - Local Piper TTS is visibly marked in the app as prototype-only; switching to Android system TTS removes the bundled prototype voice from the default commercial beta path.
 - Bluetooth communication audio routing with phone microphone fallback.
-- `MOCK_MODE=true` by default.
+- Trial mode is on by default; internally this is `MOCK_MODE=true`, so fresh installs and tests do not call external APIs.
 - Unit tests that do not call external APIs.
 
 Known commercial-release issue:
@@ -127,7 +127,7 @@ Known commercial-release issue:
 
 Planned tiers:
 
-- Free: one domain, limited long-term memories and artifacts, MOCK_MODE/local route trial, manual Markdown export.
+- Free: one domain, limited long-term memories and artifacts, trial/local route, manual Markdown export.
 - Pro one-time purchase: unlimited local domains, memories, sessions, artifacts, BYO providers, local STT/Embedding/TTS, Markdown/JSON export.
 - Plus subscription later: cloud sync, encrypted backup, web search aggregation, template/prompt packs, weekly/monthly reviews, multi-device sync.
 

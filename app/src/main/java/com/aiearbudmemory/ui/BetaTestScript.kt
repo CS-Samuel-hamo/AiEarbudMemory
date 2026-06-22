@@ -102,7 +102,7 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
             id = "provider",
             title = "Provider/LLM",
             actionLabel = "打开设置",
-            instruction = "在设置页使用 Mock/本地路线，或保存并测试真实 LLM 和搜索。",
+            instruction = "在设置页使用试用/本地路线，或保存并测试真实 LLM 和搜索。",
             autoPassed = providerPassed,
             autoFailed = providerFailed,
             evidence = "${providerGuide.llmStatus}；${providerGuide.searchStatus}"

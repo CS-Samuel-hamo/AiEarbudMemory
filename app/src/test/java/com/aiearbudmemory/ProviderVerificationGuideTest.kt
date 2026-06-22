@@ -16,7 +16,7 @@ class ProviderVerificationGuideTest {
             providerSettings = ProviderSettings()
         ).providerVerificationGuide()
 
-        assertEquals("Mock 模式，未验证真实 LLM", guide.llmStatus)
+        assertEquals("试用模式，未验证真实 LLM", guide.llmStatus)
         assertFalse(guide.readyForRealProviderTest)
         assertTrue(guide.nextAction.contains("DeepSeek"))
     }

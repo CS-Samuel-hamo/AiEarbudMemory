@@ -18,7 +18,7 @@ Core value:
 ### Free
 
 - Bluetooth/phone microphone input.
-- MOCK_MODE and local model trial.
+- Trial mode and local model route.
 - One domain.
 - Limited long-term memory cards.
 - Limited output artifacts.
@@ -227,7 +227,7 @@ Risk: provider setup is too hard.
 
 Decision:
 
-- Keep MOCK_MODE default.
+- Keep trial mode on by default; internally this keeps `MOCK_MODE=true` for deterministic tests and fresh installs.
 - Keep local STT/TTS/Embedding route.
 - Provide DeepSeek/OpenAI-compatible presets.
 - Hide advanced settings by default.

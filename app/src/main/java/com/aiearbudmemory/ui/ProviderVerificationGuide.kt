@@ -16,7 +16,7 @@ internal fun MainUiState.providerVerificationGuide(): ProviderVerificationGuide 
     val searchConfigOk = providerConfigErrors.none { it.field.startsWith("WEB_SEARCH") }
 
     val llmStatus = when {
-        providerSettings.mockMode -> "Mock 模式，未验证真实 LLM"
+        providerSettings.mockMode -> "试用模式，未验证真实 LLM"
         !llmConfigOk -> "LLM 待配置"
         llmEvent?.name == "llm_self_test_passed" -> "真实 LLM 已通过"
         llmEvent?.name == "llm_self_test_failed" -> "真实 LLM 测试失败"
@@ -25,7 +25,7 @@ internal fun MainUiState.providerVerificationGuide(): ProviderVerificationGuide 
 
     val searchStatus = when {
         !providerSettings.webSearchEnabled -> "联网搜索关闭"
-        providerSettings.mockMode -> "Mock 搜索，未验证真实搜索"
+        providerSettings.mockMode -> "试用搜索，未验证真实搜索"
         !searchConfigOk -> "搜索待配置"
         searchEvent?.name == "web_search_self_test_passed" -> "搜索已通过"
         searchEvent?.name == "web_search_self_test_failed" -> "搜索测试失败"

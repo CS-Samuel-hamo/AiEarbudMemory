@@ -76,7 +76,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
                 else -> ReleaseReadinessStatus.Block
             },
             detail = if (providerSettings.mockMode) {
-                "Mock/本地路线可测学习闭环，但真实 LLM 尚未验证。${providerGuide.nextAction}"
+                "试用/本地路线可测学习闭环，但真实 LLM 尚未验证。${providerGuide.nextAction}"
             } else {
                 "${providerGuide.llmStatus}；${providerGuide.searchStatus}。${providerGuide.nextAction}"
             },
