@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aiearbudmemory.data.AiEarbudMemoryDatabase
+import com.aiearbudmemory.data.LocalDataImportException
 import com.aiearbudmemory.data.LocalDataImporter
 import com.aiearbudmemory.memory.MemoryRepository
 import kotlinx.coroutines.test.runTest
@@ -81,6 +82,24 @@ class LocalDataImporterTest {
         assertEquals(1, database.ragEventDao().listAll().size)
         assertEquals(1, database.betaEventDao().listAll().size)
         assertEquals(1, MemoryRepository(database.memoryDao()).search("assistant").size)
+    }
+
+    @Test
+    fun invalidBackupMissingRequiredIdFailsWithoutPartialImport() = runTest {
+        val invalidJson = sampleBackupJson()
+            .replace("\"id\": \"memory-1\",", "\"id\": \"\",")
+
+        var error: LocalDataImportException? = null
+        try {
+            LocalDataImporter(database).importJson(invalidJson)
+        } catch (caught: LocalDataImportException) {
+            error = caught
+        }
+
+        assertTrue(error?.message.orEmpty().contains("memory_cards.id"))
+        assertEquals(0, database.domainDao().listDomains().size)
+        assertEquals(0, database.sessionDao().listSessions().size)
+        assertEquals(0, database.memoryDao().listMemoryCards().size)
     }
 
     private fun sampleBackupJson(): String =

@@ -47,6 +47,8 @@ class LocalDataImporter(
     }
 }
 
+class LocalDataImportException(message: String) : IllegalArgumentException(message)
+
 data class LocalDataImportResult(
     val domains: Int,
     val sessions: Int,
@@ -82,6 +84,14 @@ private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T): List<T> =
 private fun JSONObject.string(name: String, default: String = ""): String =
     optString(name, default)
 
+private fun JSONObject.requiredString(table: String, name: String): String {
+    val value = optString(name).trim()
+    if (value.isBlank()) {
+        throw LocalDataImportException("Invalid JSON backup: $table.$name is required.")
+    }
+    return value
+}
+
 private fun JSONObject.nullableString(name: String): String? =
     if (!has(name) || isNull(name)) {
         null
@@ -106,7 +116,7 @@ private fun JSONObject.int(name: String, default: Int = 0): Int =
 
 private fun JSONObject.toDomainEntity(): DomainEntity =
     DomainEntity(
-        id = string("id"),
+        id = requiredString("domains", "id"),
         name = string("name", BuiltInDomains.DEFAULT_DOMAIN_NAME),
         description = string("description"),
         learningGoal = string("learning_goal"),
@@ -120,7 +130,7 @@ private fun JSONObject.toDomainEntity(): DomainEntity =
 
 private fun JSONObject.toSessionEntity(): SessionEntity =
     SessionEntity(
-        id = string("id"),
+        id = requiredString("sessions", "id"),
         domainId = string("domain_id", BuiltInDomains.DEFAULT_DOMAIN_ID),
         title = nullableString("title"),
         source = string("source"),
@@ -132,8 +142,8 @@ private fun JSONObject.toSessionEntity(): SessionEntity =
 
 private fun JSONObject.toSessionSummaryEntity(): SessionSummaryEntity =
     SessionSummaryEntity(
-        id = string("id"),
-        sessionId = string("session_id"),
+        id = requiredString("session_summaries", "id"),
+        sessionId = requiredString("session_summaries", "session_id"),
         domainId = string("domain_id", BuiltInDomains.DEFAULT_DOMAIN_ID),
         title = string("title"),
         summary = string("summary"),
@@ -148,7 +158,7 @@ private fun JSONObject.toSessionSummaryEntity(): SessionSummaryEntity =
 
 private fun JSONObject.toOpenQuestionEntity(): OpenQuestionEntity =
     OpenQuestionEntity(
-        id = string("id"),
+        id = requiredString("open_questions", "id"),
         domainId = string("domain_id", BuiltInDomains.DEFAULT_DOMAIN_ID),
         sessionId = nullableString("session_id"),
         summaryId = nullableString("summary_id"),
@@ -161,7 +171,7 @@ private fun JSONObject.toOpenQuestionEntity(): OpenQuestionEntity =
 
 private fun JSONObject.toOutputArtifactEntity(): OutputArtifactEntity =
     OutputArtifactEntity(
-        id = string("id"),
+        id = requiredString("output_artifacts", "id"),
         domainId = string("domain_id", BuiltInDomains.DEFAULT_DOMAIN_ID),
         type = string("type"),
         title = string("title"),
@@ -175,9 +185,9 @@ private fun JSONObject.toOutputArtifactEntity(): OutputArtifactEntity =
 
 private fun JSONObject.toTurnEntity(): TurnEntity =
     TurnEntity(
-        id = string("id"),
-        sessionId = string("session_id"),
-        role = string("role"),
+        id = requiredString("turns", "id"),
+        sessionId = requiredString("turns", "session_id"),
+        role = requiredString("turns", "role"),
         content = string("content"),
         audioUri = nullableString("audio_uri"),
         providerKind = nullableString("provider_kind"),
@@ -188,7 +198,7 @@ private fun JSONObject.toTurnEntity(): TurnEntity =
 
 private fun JSONObject.toMemoryCardEntity(): MemoryCardEntity =
     MemoryCardEntity(
-        id = string("id"),
+        id = requiredString("memory_cards", "id"),
         domainId = string("domain_id", BuiltInDomains.DEFAULT_DOMAIN_ID),
         type = string("type", "note"),
         title = string("title"),
@@ -212,9 +222,9 @@ private fun JSONObject.toMemoryCardEntity(): MemoryCardEntity =
 
 private fun JSONObject.toRagEventEntity(): RagEventEntity =
     RagEventEntity(
-        id = string("id"),
-        sessionId = string("session_id"),
-        turnId = string("turn_id"),
+        id = requiredString("rag_events", "id"),
+        sessionId = requiredString("rag_events", "session_id"),
+        turnId = requiredString("rag_events", "turn_id"),
         query = string("query"),
         selectedMemoryIds = string("selected_memory_ids"),
         strategy = string("strategy"),
@@ -223,8 +233,8 @@ private fun JSONObject.toRagEventEntity(): RagEventEntity =
 
 private fun JSONObject.toBetaEventEntity(): BetaEventEntity =
     BetaEventEntity(
-        id = string("id"),
-        name = string("name"),
+        id = requiredString("beta_events", "id"),
+        name = requiredString("beta_events", "name"),
         domainId = nullableString("domain_id"),
         sessionId = nullableString("session_id"),
         metadata = string("metadata"),
