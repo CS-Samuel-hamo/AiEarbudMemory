@@ -2056,6 +2056,14 @@ class MainViewModel(
                 }
             }
             "domain" -> prepareFirstDomainSetup()
+            "goal" -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.Home,
+                        status = "请在首页选择一个目标入口：学习领域、记录讨论或整理想法。"
+                    )
+                }
+            }
             "voice" -> {
                 _uiState.update { it.copy(selectedTab = AppTab.Home) }
                 startVoiceSession()

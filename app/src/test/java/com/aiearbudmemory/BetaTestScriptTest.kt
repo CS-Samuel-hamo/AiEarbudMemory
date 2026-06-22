@@ -26,6 +26,7 @@ class BetaTestScriptTest {
         assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "provider" }.status)
         assertTrue(report.steps.all { it.actionLabel.isNotBlank() })
         assertEquals(BetaScriptStepStatus.Pending, report.steps.first { it.id == "migration_restore" }.status)
+        assertEquals(BetaScriptStepStatus.Pending, report.steps.first { it.id == "goal" }.status)
         assertEquals(BetaScriptStepStatus.Pending, report.steps.first { it.id == "domain" }.status)
         assertFalse(report.isComplete)
         assertEquals("install", report.nextStep?.id)
@@ -63,7 +64,7 @@ class BetaTestScriptTest {
         assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "install" }.status)
         assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "provider" }.status)
         assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "migration_restore" }.status)
-        assertEquals("domain", report.nextStep?.id)
+        assertEquals("goal", report.nextStep?.id)
     }
 
     @Test
@@ -119,6 +120,7 @@ class BetaTestScriptTest {
         betaEvents = listOf(
             event("voice_round_completed", 5L),
             event("local_json_backup_imported", 5L, "sessions=1 memories=1"),
+            event("home_goal_selected", 5L, "goal=learning_domain"),
             if (includeVoiceInterrupt) event("voice_reply_interrupted", 5L) else null,
             event("artifact_exported", 6L),
             event("continue_last_used", 7L)
