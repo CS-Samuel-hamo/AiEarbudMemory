@@ -197,7 +197,7 @@ private fun Header(state: MainUiState) {
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = state.status,
+            text = state.headerSubtitle(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

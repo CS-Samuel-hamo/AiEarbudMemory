@@ -154,7 +154,7 @@ data class MainUiState(
     val notionExporting: Boolean = false,
     val notionExportResult: String? = null,
     val sending: Boolean = false,
-    val status: String = "Phase A 已启用模拟模式",
+    val status: String = DEFAULT_HOME_STATUS,
     val activeMemoryCount: Int = 0,
     val sessionCount: Int = 0,
     val recentRagEvents: List<RagEventEntity> = emptyList(),
