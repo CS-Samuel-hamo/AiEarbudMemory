@@ -82,6 +82,7 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
         betaEvents.anyNamed("artifact_exported")
     val hasContinue = betaEvents.anyNamed("continue_last_used")
     val hasJsonRestore = betaEvents.anyNamed("local_json_backup_imported")
+    val hasRestoredLocalData = sessionCount > 0 || allMemories.isNotEmpty()
     val voiceCompleted = betaEvents.anyNamed("voice_round_completed")
     val voiceInterrupted = betaEvents.anyNamed("voice_reply_interrupted")
     val voiceIssue = betaEvents.anyNamed("voice_round_failed", "voice_round_short_capture", "voice_turn_ignored") ||
@@ -110,9 +111,9 @@ internal fun MainUiState.betaTestScriptReport(): BetaTestScriptReport {
             id = "migration_restore",
             title = "迁移/恢复旧数据",
             actionLabel = "打开资料库",
-            instruction = "如果是从旧版升级，确认旧会话/记忆仍在；若缺失，用“资料库 -> 导入 JSON”恢复已验证备份。无旧数据时可手动标记通过。",
-            autoPassed = hasJsonRestore,
-            evidence = "json_imported=${betaEvents.countNamed("local_json_backup_imported")}; sessions=$sessionCount; memories=${allMemories.size}"
+            instruction = "如果是从旧版升级，确认旧会话/记忆仍在；若缺失，用“资料库 -> 导入 JSON”恢复已验证备份。新装无旧数据时可手动标记通过。",
+            autoPassed = hasJsonRestore || hasRestoredLocalData,
+            evidence = "json_imported=${betaEvents.countNamed("local_json_backup_imported")}; local_sessions=$sessionCount; local_memories=${allMemories.size}"
         ),
         step(
             id = "domain",

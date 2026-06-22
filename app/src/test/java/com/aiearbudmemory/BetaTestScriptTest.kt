@@ -53,6 +53,20 @@ class BetaTestScriptTest {
     }
 
     @Test
+    fun keptLocalDataPassesMigrationRestoreWithoutJsonImportEvent() {
+        val report = MainUiState(
+            appBuildInfo = signedLikeBuild(),
+            sessionCount = 39,
+            allMemories = listOf(memory())
+        ).betaTestScriptReport()
+
+        assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "install" }.status)
+        assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "provider" }.status)
+        assertEquals(BetaScriptStepStatus.Passed, report.steps.first { it.id == "migration_restore" }.status)
+        assertEquals("domain", report.nextStep?.id)
+    }
+
+    @Test
     fun voiceRoundWithoutInterruptLeavesInterruptStepPending() {
         val report = completeState(
             includeVoiceInterrupt = false
