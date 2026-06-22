@@ -220,6 +220,9 @@ private fun HomeScreen(
             WorkspaceOverviewPanel(state, viewModel)
         }
         item {
+            HomeGoalChooserPanel(viewModel)
+        }
+        item {
             HomePrimaryActionsPanel(state, viewModel, requestVoiceStart)
         }
         item {
@@ -313,6 +316,38 @@ private fun LicenseLimitNoticeCard(notice: LicenseLimitNotice, viewModel: MainVi
                 OutlinedButton(onClick = viewModel::dismissLicenseLimitNotice, modifier = Modifier.weight(1f)) {
                     Text("关闭")
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeGoalChooserPanel(viewModel: MainViewModel) {
+    SectionTitle("选择目标")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "先选你现在要完成的事，App 会把后续对话归到领域、摘要、记忆和成果里。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = viewModel::startLearningDomainGoal,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("学习一个领域")
+            }
+            OutlinedButton(
+                onClick = viewModel::startDiscussionCaptureGoal,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("记录一次讨论")
+            }
+            OutlinedButton(
+                onClick = viewModel::startIdeaOrganizingGoal,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("整理一个想法")
             }
         }
     }

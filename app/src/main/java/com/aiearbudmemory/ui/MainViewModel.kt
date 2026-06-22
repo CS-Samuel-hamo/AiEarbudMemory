@@ -241,6 +241,57 @@ class MainViewModel(
         }
     }
 
+    fun startLearningDomainGoal() {
+        recordBetaEvent("home_goal_selected", "goal=learning_domain")
+        val state = _uiState.value
+        val hasRealDomain = state.activeDomainId != BuiltInDomains.DEFAULT_DOMAIN_ID &&
+            state.domains.any { it.id == state.activeDomainId && it.name.isNotBlank() }
+        if (hasRealDomain) {
+            startGuidedTextLearning()
+            return
+        }
+        _uiState.update {
+            it.copy(
+                selectedTab = AppTab.Domain,
+                domainLearningGoal = it.domainLearningGoal.ifBlank {
+                    "系统学习一个领域，形成问题树、长期记忆和可导出成果"
+                },
+                domainCurrentQuestion = it.domainCurrentQuestion.ifBlank {
+                    "这个领域的底层结构是什么？"
+                },
+                status = "先创建一个领域，再开始第一轮学习"
+            )
+        }
+    }
+
+    fun startDiscussionCaptureGoal() {
+        recordBetaEvent("home_goal_selected", "goal=discussion_capture")
+        startDebugSession(_uiState.value.activeDomainId)
+        _uiState.update {
+            it.copy(
+                selectedTab = AppTab.Conversation,
+                conversationInput = it.conversationInput.ifBlank {
+                    "我想记录一次讨论，请帮我保留关键结论、分歧、待办和开放问题。讨论结束后我会让你总结本轮。"
+                },
+                status = "已准备好记录讨论，可修改后发送"
+            )
+        }
+    }
+
+    fun startIdeaOrganizingGoal() {
+        recordBetaEvent("home_goal_selected", "goal=idea_organizing")
+        startDebugSession(_uiState.value.activeDomainId)
+        _uiState.update {
+            it.copy(
+                selectedTab = AppTab.Conversation,
+                conversationInput = it.conversationInput.ifBlank {
+                    "我有一个想法想整理，请先帮我压缩成目标、约束、主要矛盾、关键变量、风险、最小试错和下一步行动。"
+                },
+                status = "已准备好整理想法，可修改后发送"
+            )
+        }
+    }
+
     fun openArtifactLibrary() {
         _uiState.update {
             it.copy(
