@@ -400,7 +400,7 @@ if ($WebsiteUrl -eq "TBD") {
     $warningLines += "- Website URL is still TBD; replace it before store submission."
 }
 if ($warningLines.Count -eq $initialWarningLineCount) {
-    $warningLines += "- No automated warnings beyond mandatory human review."
+    $warningLines += "No automated warning bullets were generated beyond mandatory human review."
 }
 Write-Text (Join-Path $outputFull "review_warnings.md") $warningLines
 
