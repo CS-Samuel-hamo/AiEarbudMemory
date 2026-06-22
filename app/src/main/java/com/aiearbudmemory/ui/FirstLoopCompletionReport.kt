@@ -23,6 +23,7 @@ data class FirstLoopCompletionReport(
 
 internal fun MainUiState.firstLoopCompletionReport(): FirstLoopCompletionReport {
     val activeDomain = domains.firstOrNull { it.id == activeDomainId }
+    val hasGoalSelection = betaEvents.anyNamed("home_goal_selected")
     val hasDomain = activeDomainId != BuiltInDomains.DEFAULT_DOMAIN_ID && activeDomain != null
     val hasConversation = hasDomain && (
         turns.any { it.role == "user" } ||
@@ -42,6 +43,11 @@ internal fun MainUiState.firstLoopCompletionReport(): FirstLoopCompletionReport 
     val hasContinue = hasDomain && betaEvents.anyNamed("continue_last_used")
 
     val items = listOf(
+        FirstLoopCompletionItem(
+            title = "目标",
+            done = hasGoalSelection,
+            detail = if (hasGoalSelection) "已从首页选择目标入口" else "还没有选择本次使用目标"
+        ),
         FirstLoopCompletionItem(
             title = "领域",
             done = hasDomain,
@@ -80,6 +86,7 @@ internal fun MainUiState.firstLoopCompletionReport(): FirstLoopCompletionReport 
     )
     val completed = items.count { it.done }
     val nextAction = when {
+        !hasGoalSelection -> "下一步：在首页选择“学习一个领域”“记录一次讨论”或“整理一个想法”。"
         !hasDomain -> "下一步：创建真实领域。"
         !hasConversation -> "下一步：完成 3-5 轮文字或语音问答。"
         !hasSummary -> "下一步：点“总结本轮”。"

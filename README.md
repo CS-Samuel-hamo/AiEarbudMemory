@@ -68,7 +68,7 @@ Implemented:
 - Free Markdown artifact exports include a short AiEarbudMemory Free footer; Pro exports are clean Markdown.
 - Home workspace overview with active domain, asset counts, and a next-step hint driven by the first-output state.
 - Home first-loop guidance has been upgraded into a "10-minute first output" beta script with progress, the current acceptance check, a stage-aware primary action, Library/Artifact placement, and direct open/export actions once an artifact exists.
-- Home now includes a first-loop completion report that checks whether a tester has completed the full trial path: real domain, conversation, summary, confirmed memory, generated artifact, Markdown export, and continue-last validation.
+- Home now includes a first-loop completion report that checks whether a tester has completed the full trial path: home goal selection, real domain, conversation, summary, confirmed memory, generated artifact, Markdown export, and continue-last validation.
 - Home now keeps setup checks and audio device diagnostics out of the normal path; they appear in Settings advanced tools or when an error needs recovery.
 - Library overview with domain-scoped counts, user-triggered text/Markdown material import, a local output-template selector, current-domain Markdown bundle export, Obsidian-style Markdown folder export, and full local JSON backup export/import with system share/save/open actions.
 - Conversation screen presents the current learning session with domain context, turn counts, memory/evidence visibility, suggested starter prompts, and workflow actions for summary, memory preview, and artifacts.
@@ -99,7 +99,7 @@ Implemented:
 - Settings shows a store compliance checklist for privacy disclosure, data export/delete, key storage, permission declarations, provider data disclosure, TTS/model licensing, payment terms, listing assets, and support/incident process.
 - Settings includes a real-phone Beta test script with one-tap step actions plus pass/fail marking for signed-beta install verification, migration/restore validation, provider, home goal selection, domain, voice, conversation, summary, memory, artifact, export, and continue-last.
 - Settings advanced diagnostics can export and clear local crash reports captured by the app-level uncaught-exception handler; crash summaries include the current build/version and current-version crash count.
-- Settings includes a local Beta metrics panel for first-output progress, generated/exported artifacts, continue-last usage, provider self-test pass/fail counts, and voice success/problem counts.
+- Settings includes a local Beta metrics panel for first-output progress, home goal selection, generated/exported artifacts, continue-last usage, provider self-test pass/fail counts, and voice success/problem counts.
 - Settings includes a privacy disclosure panel that explains local storage, outbound provider conditions, memory confirmation, temporary web search context, export, diagnostics, and local data clearing.
 - Provider API keys are stored through a local SecretStore instead of ordinary DataStore; production Android uses Keystore-backed encryption, while tests use an in-memory store.
 - When a Free limit is reached, the app shows actions to manage old content, export a backup, or activate Pro.

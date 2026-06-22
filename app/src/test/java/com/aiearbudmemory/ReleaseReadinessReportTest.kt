@@ -275,6 +275,7 @@ class ReleaseReadinessReportTest {
         allMemories = listOf(memory()),
         outputArtifacts = listOf(artifact()),
         betaEvents = listOf(
+            event("home_goal_selected", 1L),
             if (includeVoiceInterrupt) event("voice_reply_interrupted", 5L) else null,
             event("artifact_exported", 6L),
             event("continue_last_used", 7L)

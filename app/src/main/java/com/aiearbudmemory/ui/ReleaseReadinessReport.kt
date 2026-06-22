@@ -43,7 +43,7 @@ internal fun MainUiState.releaseReadinessReport(): ReleaseReadinessReport {
             title = "首轮学习闭环",
             status = if (loopReport.isComplete) ReleaseReadinessStatus.Pass else ReleaseReadinessStatus.Block,
             detail = if (loopReport.isComplete) {
-                "本机已完成 ${loopReport.completedCount}/${loopReport.totalCount}：领域、对话、摘要、记忆、成果、导出和继续上次。"
+                "本机已完成 ${loopReport.completedCount}/${loopReport.totalCount}：目标、领域、对话、摘要、记忆、成果、导出和继续上次。"
             } else {
                 "本机仅完成 ${loopReport.completedCount}/${loopReport.totalCount}。${loopReport.nextAction}"
             },

@@ -1415,8 +1415,8 @@ private fun BetaReadinessPanel(state: MainUiState, viewModel: MainViewModel) {
             )
 
             Text("建议测试脚本", fontWeight = FontWeight.SemiBold)
-            BetaChecklistLine("1. 创建一个真实领域，连续问答 3-5 轮。")
-            BetaChecklistLine("2. 执行“总结本轮”“记住这个”“生成学习笔记/问题树”。")
+            BetaChecklistLine("1. 在首页选择一个目标入口，再创建真实领域。")
+            BetaChecklistLine("2. 连续问答 3-5 轮，执行“总结本轮”“记住这个”“生成学习笔记/问题树”。")
             BetaChecklistLine("3. 在资料库找到成果，编辑并导出 Markdown。")
             BetaChecklistLine("4. 点“继续上次”，确认摘要、开放问题和相关记忆被注入。")
             BetaChecklistLine("5. 出现语音、蓝牙、LLM 或导出问题时，先导出问题报告。")

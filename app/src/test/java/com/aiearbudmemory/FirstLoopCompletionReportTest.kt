@@ -20,7 +20,25 @@ class FirstLoopCompletionReportTest {
 
         assertEquals(0, report.completedCount)
         assertFalse(report.isComplete)
-        assertTrue(report.nextAction.contains("创建真实领域"))
+        assertTrue(report.nextAction.contains("选择"))
+        assertEquals(false, report.items.first { it.title == "目标" }.done)
+    }
+
+    @Test
+    fun migratedDomainStillNeedsHomeGoalSelection() {
+        val report = MainUiState(
+            activeDomainId = DOMAIN_ID,
+            domains = listOf(domain()),
+            turns = listOf(userTurn()),
+            sessionSummaries = listOf(summary()),
+            allMemories = listOf(memory()),
+            outputArtifacts = listOf(artifact(status = "exported")),
+            betaEvents = listOf(event("artifact_exported", 6L), event("continue_last_used", 7L))
+        ).firstLoopCompletionReport()
+
+        assertEquals(false, report.items.first { it.title == "目标" }.done)
+        assertFalse(report.isComplete)
+        assertTrue(report.nextAction.contains("首页"))
     }
 
     @Test
@@ -32,7 +50,7 @@ class FirstLoopCompletionReportTest {
 
         val report = state.firstLoopCompletionReport()
 
-        assertEquals(5, report.completedCount)
+        assertEquals(6, report.completedCount)
         assertFalse(report.isComplete)
         assertTrue(report.nextAction.contains("导出最近成果") || report.nextAction.contains("导出"))
         assertEquals(false, report.items.first { it.title == "导出" }.done)
@@ -47,7 +65,7 @@ class FirstLoopCompletionReportTest {
 
         val report = state.firstLoopCompletionReport()
 
-        assertEquals(6, report.completedCount)
+        assertEquals(7, report.completedCount)
         assertFalse(report.isComplete)
         assertTrue(report.nextAction.contains("继续上次"))
     }
@@ -65,7 +83,7 @@ class FirstLoopCompletionReportTest {
 
         val report = state.firstLoopCompletionReport()
 
-        assertEquals(7, report.completedCount)
+        assertEquals(8, report.completedCount)
         assertTrue(report.isComplete)
         assertTrue(report.nextAction.contains("语音稳定性") || report.nextAction.contains("7 日"))
     }
@@ -80,7 +98,7 @@ class FirstLoopCompletionReportTest {
         sessionSummaries = listOf(summary()),
         allMemories = listOf(memory()),
         outputArtifacts = outputArtifacts,
-        betaEvents = betaEvents
+        betaEvents = listOf(event("home_goal_selected", 1L)) + betaEvents
     )
 
     private fun domain() = DomainEntity(

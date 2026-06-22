@@ -80,7 +80,7 @@ Deliverables:
 - Update README, SPEC, ARCHITECTURE, PRIVACY_NOTES, ROADMAP.
 - Home screen focused on current domain, continue, start learning, recent outputs, open questions. Status: workspace overview and first-output next-step hint implemented.
 - First-loop home guide for domain setup, first conversation, summary, and first artifact. Status: upgraded into a "10-minute first output" beta script with a tested active-domain state machine, progress, acceptance checks, a stage-aware primary action, Library/Artifact placement, and direct open/export actions after artifact generation.
-- First-loop completion report. Status: implemented on Home and exported in diagnostics/problem reports; it checks domain, conversation, summary, memory confirmation, artifact, export, and continue-last.
+- First-loop completion report. Status: implemented on Home and exported in diagnostics/problem reports; it checks home goal selection, domain, conversation, summary, memory confirmation, artifact, export, and continue-last.
 - Library overview for domain-scoped memories, summaries, questions, and artifacts. Status: implemented.
 - Conversation screen as learning-session workspace with domain context, turn counts, evidence, memory preview action, and artifact actions. Status: implemented.
 - Domain dashboard with learning goal, main question, progress hint, next action, asset map, question tree, open questions, key memories, and recent artifacts. Status: implemented.
@@ -172,7 +172,7 @@ Exit criteria:
 - No account is required for Pro local use.
 - No bundled unlimited model-cost promise.
 - Settings clearly marks the build as beta-testable but not commercial-release-ready while production payment/licensing, store/legal review, signed release packaging, and remaining store-hardening work remain; Piper prototype TTS is no longer in the default route, and API keys are no longer stored as ordinary DataStore plaintext.
-- Beta reports show where the local loop stalls: first output, summary, memory confirmation, artifact export, continue-last, or voice capture.
+- Beta reports show where the local loop stalls: goal selection, first output, summary, memory confirmation, artifact export, continue-last, or voice capture.
 - Home and problem reports show whether the Free trial loop has fully completed before asking for Pro conversion feedback.
 
 ### Phase 4: Plus Subscription Preparation, 6-10 weeks
