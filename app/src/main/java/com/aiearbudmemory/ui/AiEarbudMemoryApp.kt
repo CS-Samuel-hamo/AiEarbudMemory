@@ -225,9 +225,6 @@ private fun HomeScreen(
         item {
             FirstLearningLoopPanel(state, viewModel)
         }
-        item {
-            FirstLoopCompletionReportPanel(state, viewModel)
-        }
         state.licenseLimitNotice?.let { notice ->
             item {
                 LicenseLimitNoticeCard(notice, viewModel)
@@ -400,7 +397,7 @@ private fun FirstLearningLoopPanel(state: MainUiState, viewModel: MainViewModel)
     SectionTitle("10 分钟首个成果")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Beta 测试先跑通一轮：确定领域、问几轮、总结本轮、生成成果，并确认成果在资料库里可编辑和导出。")
+            Text("先完成一轮学习：确定领域、问几轮、总结本轮、生成成果。")
             InlineMetricRow(
                 items = listOf(
                     "进度" to "${guide.completedSteps}/${guide.totalSteps}",
@@ -418,7 +415,7 @@ private fun FirstLearningLoopPanel(state: MainUiState, viewModel: MainViewModel)
                 )
             }
             Text(
-                "当前验收：${guide.stage.acceptanceText}",
+                "当前目标：${guide.stage.acceptanceText}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -448,66 +445,6 @@ private fun FirstLearningLoopPanel(state: MainUiState, viewModel: MainViewModel)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FirstLoopCompletionReportPanel(state: MainUiState, viewModel: MainViewModel) {
-    val report = state.firstLoopCompletionReport()
-    SectionTitle("首轮闭环报告")
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(report.outcome, fontWeight = FontWeight.SemiBold)
-            InlineMetricRow(
-                items = listOf(
-                    "领域" to report.title,
-                    "进度" to "${report.completedCount}/${report.totalCount}",
-                    "状态" to if (report.isComplete) "完成" else "进行中"
-                )
-            )
-            report.items.forEach { item ->
-                CompletionReportRow(item)
-            }
-            Text(
-                report.nextAction,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = viewModel::continueLastSession,
-                    enabled = state.firstLoopGuide().canContinueLast,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("继续上次")
-                }
-                OutlinedButton(onClick = viewModel::openArtifactLibrary, modifier = Modifier.weight(1f)) {
-                    Text("成果库")
-                }
-            }
-            OutlinedButton(onClick = viewModel::exportProblemReport, modifier = Modifier.fillMaxWidth()) {
-                Text("导出 Beta 小结")
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompletionReportRow(item: FirstLoopCompletionItem) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(item.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text(item.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(
-            if (item.done) "完成" else "待做",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (item.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
