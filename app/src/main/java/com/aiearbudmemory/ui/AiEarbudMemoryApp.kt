@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -180,7 +180,7 @@ private fun AppTab.icon() = when (this) {
     AppTab.Home -> Icons.Filled.Home
     AppTab.Conversation -> Icons.Filled.Create
     AppTab.Domain -> Icons.Filled.Star
-    AppTab.Library -> Icons.Filled.List
+    AppTab.Library -> Icons.AutoMirrored.Filled.List
     AppTab.Settings -> Icons.Filled.Settings
 }
 
