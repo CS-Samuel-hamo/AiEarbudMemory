@@ -2020,6 +2020,15 @@ class MainViewModel(
                     startVoiceSession()
                 }
             }
+            "migration_restore" -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.Library,
+                        selectedLibraryTab = LibraryTab.Memories,
+                        status = "请确认旧会话/记忆仍在；若缺失，点击资料库里的“导入 JSON”恢复备份。"
+                    )
+                }
+            }
             "conversation" -> startGuidedTextLearning()
             "summary" -> summarizeCurrentSession()
             "memory" -> {
