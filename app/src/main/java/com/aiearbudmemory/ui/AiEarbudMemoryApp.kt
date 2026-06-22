@@ -123,7 +123,7 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
         jsonBackupDocumentLauncher.launch(viewModel.localDataJsonBackupFileName())
     }
     val requestJsonBackupImport = {
-        jsonBackupImportLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
+        jsonBackupImportLauncher.launch(arrayOf("application/json", "text/json", "text/plain", "*/*"))
     }
     val requestObsidianFolderTreeSave = {
         obsidianFolderTreeLauncher.launch(null)
