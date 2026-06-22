@@ -15,6 +15,7 @@ import com.aiearbudmemory.audio.VoiceSessionController
 import com.aiearbudmemory.conversation.ConversationRepository
 import com.aiearbudmemory.data.AiEarbudMemoryDatabase
 import com.aiearbudmemory.data.LocalDataExporter
+import com.aiearbudmemory.data.LocalDataImporter
 import com.aiearbudmemory.diagnostics.LocalCrashReporter
 import com.aiearbudmemory.export.MarkdownZipExporter
 import com.aiearbudmemory.external.NotionExporter
@@ -53,6 +54,7 @@ class AppContainer(context: Context) {
     val database: AiEarbudMemoryDatabase = AiEarbudMemoryDatabase.create(context)
     val crashReporter = LocalCrashReporter(appContext)
     val localDataExporter = LocalDataExporter(database)
+    val localDataImporter = LocalDataImporter(database)
     val settingsRepository = SettingsRepository(appContext)
     val licenseRepository = LicenseRepository(appContext)
     val notionExporter = NotionExporter()
@@ -204,6 +206,24 @@ class AppContainer(context: Context) {
         output.use { it.write(bytes) }
     }
 
+    fun readTextFromUri(uri: Uri, maxBytes: Int = MAX_JSON_IMPORT_BYTES): String {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Unable to open selected import file.")
+        val output = ByteArrayOutputStream()
+        input.use { stream ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                if (output.size() + read > maxBytes) {
+                    throw IllegalStateException("Selected JSON backup is too large.")
+                }
+                output.write(buffer, 0, read)
+            }
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
     fun writeTextFilesToDocumentTree(
         treeUri: Uri,
         directoryName: String,
@@ -331,5 +351,6 @@ class AppContainer(context: Context) {
 
     companion object {
         private const val MAX_TEXT_IMPORT_BYTES = 512 * 1024
+        private const val MAX_JSON_IMPORT_BYTES = 4 * 1024 * 1024
     }
 }

@@ -70,7 +70,7 @@ Implemented:
 - Home first-loop guidance has been upgraded into a "10-minute first output" beta script with progress, the current acceptance check, a stage-aware primary action, Library/Artifact placement, and direct open/export actions once an artifact exists.
 - Home now includes a first-loop completion report that checks whether a tester has completed the full trial path: real domain, conversation, summary, confirmed memory, generated artifact, Markdown export, and continue-last validation.
 - Home now keeps setup checks and audio device diagnostics out of the normal path; they appear in Settings advanced tools or when an error needs recovery.
-- Library overview with domain-scoped counts, user-triggered text/Markdown material import, a local output-template selector, current-domain Markdown bundle export, Obsidian-style Markdown folder export, and full local JSON backup export with system share/save actions.
+- Library overview with domain-scoped counts, user-triggered text/Markdown material import, a local output-template selector, current-domain Markdown bundle export, Obsidian-style Markdown folder export, and full local JSON backup export/import with system share/save/open actions.
 - Conversation screen presents the current learning session with domain context, turn counts, memory/evidence visibility, suggested starter prompts, and workflow actions for summary, memory preview, and artifacts.
 - Domain screen now acts as a domain dashboard with learning goal, main question, progress hint, next action, asset map, question tree, open questions, key memories, and recent artifacts.
 - Open questions now support a usable learning-loop state flow: continue from a question, mark it in progress, resolve, reopen, or archive it.
@@ -160,6 +160,7 @@ Migration backup tooling:
 
 - `tools/android/convert_raw_db_backup_to_json.ps1` converts a raw Room database `.tar` backup into a JSON fallback with the same top-level arrays as the in-app local backup export.
 - `tools/android/test_raw_db_backup_to_json.ps1` creates a temporary SQLite backup fixture, runs the converter, and verifies that provider configs and embedding vectors are not exported.
+- The Android app can import a local JSON backup through `资料库 -> 导入 JSON`; restore is merge-style by id, omits provider API keys, and rebuilds memory/turn FTS indexes.
 
 ## Provider Settings
 
@@ -382,6 +383,8 @@ when possible:
 
 The conversion helper exports the same top-level arrays as the in-app JSON
 backup path and intentionally omits provider configs and embedding vectors.
+The app can restore that JSON fallback from `资料库 -> 导入 JSON`; restore is
+merge-style by id and does not import provider API keys.
 
 After a real install, the signed Beta installer automatically runs the phone
 verification helper against the distribution manifest. You can still re-run the

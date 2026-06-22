@@ -135,6 +135,7 @@ data class MainUiState(
     val obsidianZipShareResult: String? = null,
     val obsidianZipDocumentSaveResult: String? = null,
     val materialImportResult: String? = null,
+    val localDataImportResult: String? = null,
     val voiceCorrectionInput: String = "",
     val clearLocalDataArmed: Boolean = false,
     val licenseState: LicenseState = LicenseState(),
@@ -1391,6 +1392,32 @@ class MainViewModel(
                 }
             }.onFailure { error ->
                 _uiState.update { it.copy(status = "\u4fdd\u5b58 JSON \u5907\u4efd\u5931\u8d25\uff1a${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun importLocalDataJsonBackupFromUri(uri: Uri?) {
+        if (uri == null) {
+            _uiState.update { it.copy(status = "已取消导入 JSON 备份") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val json = container.readTextFromUri(uri)
+                    container.localDataImporter.importJson(json)
+                }
+            }.onSuccess { result ->
+                recordBetaEvent("local_json_backup_imported", result.summaryText())
+                _uiState.update {
+                    it.copy(
+                        localDataImportResult = result.summaryText(),
+                        status = "已导入 JSON 备份：${result.total} 条记录"
+                    )
+                }
+            }.onFailure { error ->
+                recordBetaEvent("local_json_backup_import_failed", "error=${error.safeUiMessage().take(120)}")
+                _uiState.update { it.copy(status = "导入 JSON 备份失败：${error.safeUiMessage()}") }
             }
         }
     }

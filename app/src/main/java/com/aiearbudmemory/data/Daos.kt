@@ -289,6 +289,9 @@ interface RagEventDao {
     suspend fun recentForSession(sessionId: String, limit: Int): List<RagEventEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(event: RagEventEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(event: RagEventEntity)
 }
 
@@ -299,6 +302,9 @@ interface BetaEventDao {
 
     @Query("SELECT * FROM beta_events ORDER BY created_at DESC")
     suspend fun listAll(): List<BetaEventEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(event: BetaEventEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(event: BetaEventEntity)

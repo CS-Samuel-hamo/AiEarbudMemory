@@ -91,6 +91,11 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     ) { uri ->
         viewModel.saveLocalDataJsonBackupToUri(uri)
     }
+    val jsonBackupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        viewModel.importLocalDataJsonBackupFromUri(uri)
+    }
     val obsidianFolderTreeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -109,6 +114,9 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     }
     val requestJsonBackupDocumentSave = {
         jsonBackupDocumentLauncher.launch(viewModel.localDataJsonBackupFileName())
+    }
+    val requestJsonBackupImport = {
+        jsonBackupImportLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
     }
     val requestObsidianFolderTreeSave = {
         obsidianFolderTreeLauncher.launch(null)
@@ -146,6 +154,7 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
                     viewModel,
                     requestObsidianZipDocumentSave,
                     requestJsonBackupDocumentSave,
+                    requestJsonBackupImport,
                     requestObsidianFolderTreeSave,
                     requestMaterialImport
                 )
@@ -2418,6 +2427,7 @@ private fun LibraryScreen(
     viewModel: MainViewModel,
     requestObsidianZipDocumentSave: () -> Unit,
     requestJsonBackupDocumentSave: () -> Unit,
+    requestJsonBackupImport: () -> Unit,
     requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
@@ -2427,6 +2437,7 @@ private fun LibraryScreen(
             viewModel,
             requestObsidianZipDocumentSave,
             requestJsonBackupDocumentSave,
+            requestJsonBackupImport,
             requestObsidianFolderTreeSave,
             requestMaterialImport
         )
@@ -2446,6 +2457,7 @@ private fun LibraryOverviewPanel(
     viewModel: MainViewModel,
     requestObsidianZipDocumentSave: () -> Unit,
     requestJsonBackupDocumentSave: () -> Unit,
+    requestJsonBackupImport: () -> Unit,
     requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
@@ -2517,6 +2529,11 @@ private fun LibraryOverviewPanel(
                     OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
                         Text("导出到本机")
                     }
+                    OutlinedButton(onClick = requestJsonBackupImport, modifier = Modifier.weight(1f)) {
+                        Text("导入 JSON")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = requestObsidianFolderTreeSave, modifier = Modifier.weight(1f)) {
                         Text("写入文件夹")
                     }
@@ -2538,6 +2555,9 @@ private fun LibraryOverviewPanel(
                 }
                 state.materialImportResult?.let {
                     Text("\u5bfc\u5165\u8d44\u6599\uff1a$it", style = MaterialTheme.typography.labelSmall)
+                }
+                state.localDataImportResult?.let {
+                    Text("导入 JSON：$it", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

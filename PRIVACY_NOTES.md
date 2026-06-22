@@ -150,6 +150,14 @@ Material document import:
 - may send imported text to the configured Embedding provider for indexing when MOCK_MODE is off and a non-local embedding route is enabled
 - may send imported text to the configured LLM provider when the user generates an LLM-enhanced source summary with MOCK_MODE off; local fallback generation does not call the LLM
 
+Local JSON backup import:
+
+- is manually triggered by the user through Android's system file picker
+- reads only the selected JSON document URI, not broad external storage
+- restores local records by stable id without clearing unrelated local data
+- rebuilds memory and turn FTS indexes so restored data is searchable
+- does not import provider API keys, Notion tokens, license private keys, or embedding vectors
+
 RAG usage:
 
 - retrieve top-k relevant memory only
