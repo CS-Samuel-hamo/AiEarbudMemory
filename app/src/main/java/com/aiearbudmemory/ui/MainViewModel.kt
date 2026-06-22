@@ -1748,7 +1748,7 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 status = if (enabled) {
-                    "模拟模式已开启"
+                    "试用模式已开启"
                 } else {
                     "真实提供方模式已开启，请检查 API 设置"
                 }
@@ -1777,7 +1777,7 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         status = if (settings.mockMode) {
-                            "API 设置已保存，模拟模式开启"
+                            "API 设置已保存，试用模式开启"
                         } else {
                             "API 设置已保存，真实提供方模式开启"
                         }
@@ -2392,7 +2392,7 @@ class MainViewModel(
                 providerSettings = settings,
                 providerConfigErrors = settings.validationErrors(),
                 llmTesting = true,
-                llmTestResult = if (settings.mockMode) "正在保存并测试 Mock LLM" else "正在保存并测试真实 LLM API",
+                llmTestResult = if (settings.mockMode) "正在保存并测试试用回复" else "正在保存并测试真实 LLM API",
                 status = "正在保存并测试 LLM"
             )
         }
@@ -2423,7 +2423,7 @@ class MainViewModel(
                 )
                 val text = result.text.take(80)
                 if (settings.mockMode) {
-                    "Mock LLM 测试通过：$text。关闭 MOCK_MODE 后才能验证真实 API。"
+                    "试用回复测试通过：$text。关闭试用模式后才能验证真实 API。"
                 } else {
                     val usage = result.usage?.let { "，tokens=${it.totalTokens}" }.orEmpty()
                     "真实 LLM API 已生效：${settings.llmModel.ifBlank { "configured-llm" }}$usage。回复：$text"
@@ -2439,7 +2439,7 @@ class MainViewModel(
                 }
             }.onFailure { error ->
                 val message = if (settings.mockMode) {
-                    "Mock LLM 测试失败：${error.safeUiMessage()}"
+                    "试用回复测试失败：${error.safeUiMessage()}"
                 } else {
                     "真实 LLM API 测试失败：${error.safeUiMessage()}"
                 }
@@ -2464,7 +2464,7 @@ class MainViewModel(
                 providerSettings = settings,
                 providerConfigErrors = settings.validationErrors(),
                 webSearchTesting = true,
-                webSearchTestResult = if (settings.mockMode) "正在保存并测试 Mock Web Search" else "正在保存并测试 Web Search",
+                webSearchTestResult = if (settings.mockMode) "正在保存并测试试用搜索" else "正在保存并测试 Web Search",
                 status = "正在保存并测试联网搜索"
             )
         }
@@ -2493,7 +2493,7 @@ class MainViewModel(
                 )
                 val context = WebSearchVerifier.verify(plan, result)
                 if (settings.mockMode) {
-                    "Mock Web Search 测试通过：来源 ${context.hits.size} 条，${context.summary.statusText}。关闭 MOCK_MODE 后才能验证真实搜索。"
+                    "试用搜索测试通过：来源 ${context.hits.size} 条，${context.summary.statusText}。关闭试用模式后才能验证真实搜索。"
                 } else {
                     "Web Search 已生效：${settings.webSearchProvider}，来源 ${context.hits.size} 条，${context.summary.statusText}。"
                 }
@@ -2511,7 +2511,7 @@ class MainViewModel(
                 }
             }.onFailure { error ->
                 val message = if (settings.mockMode) {
-                    "Mock Web Search 测试失败：${error.safeUiMessage()}"
+                    "试用搜索测试失败：${error.safeUiMessage()}"
                 } else {
                     "Web Search 测试失败：${error.safeUiMessage()}"
                 }
@@ -2644,7 +2644,7 @@ class MainViewModel(
                                 "已执行：${result.workflowIntent.displayName}"
 
                             it.mockMode ->
-                                "语音回合完成：Mock STT 不识别真实内容，回复已尝试朗读"
+                                "语音回合完成：试用转写不识别真实内容，回复已尝试朗读"
 
                             else ->
                                 "语音回合完成：${stt.text}"
@@ -2904,7 +2904,7 @@ class MainViewModel(
                             "已执行：${result.workflowIntent.displayName}"
 
                         it.mockMode ->
-                            "语音回合完成：Mock STT 不识别真实内容，回复已尝试朗读"
+                            "语音回合完成：试用转写不识别真实内容，回复已尝试朗读"
 
                         else ->
                             "语音回合完成：$combinedTranscript"
@@ -3360,7 +3360,7 @@ class MainViewModel(
             if (status.contains("失败") || status.contains("错误") || status.contains("Error", ignoreCase = true)) {
                 add("Current UI status indicates a recent failure: $status")
             }
-            if (mockMode) add("MOCK_MODE=true, so external LLM/API behavior is not being exercised.")
+            if (mockMode) add("Trial mode is on, so external LLM/API behavior is not being exercised.")
             if (recentRagEvents.any { it.strategy.startsWith("domain_hybrid_fts_cosine:") }) {
                 add("Recent RAG events include domain-scoped retrieval; check selected ids if memory recall looks wrong.")
             }

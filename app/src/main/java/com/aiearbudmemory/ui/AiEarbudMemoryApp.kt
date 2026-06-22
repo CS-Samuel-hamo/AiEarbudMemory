@@ -1195,7 +1195,7 @@ private fun CommercialEntitlementPanel(state: MainUiState, viewModel: MainViewMo
                     Text("切回 Free 测试")
                 }
             } else {
-                EntitlementText("Free 包含", "1 个自建领域、20 条长期记忆、5 个成果；可使用本地路线、MOCK_MODE 和手动导出。")
+                EntitlementText("Free 包含", "1 个自建领域、20 条长期记忆、5 个成果；可使用试用模式、本地路线和手动导出。")
                 EntitlementText("Free 导出", ArtifactExportPolicy.freeWatermarkSummary())
                 EntitlementText("Pro 解锁", "无限本地领域、长期记忆、会话和成果；适合长期个人学习资产管理。")
                 Text(
@@ -1307,7 +1307,7 @@ private fun BetaReadinessPanel(state: MainUiState, viewModel: MainViewModel) {
             InlineMetricRow(
                 items = listOf(
                     "授权" to state.licenseState.displayName(),
-                    "模式" to if (state.providerSettings.mockMode) "Mock/本地" else "BYO API",
+                    "模式" to if (state.providerSettings.mockMode) "试用/本地" else "自带 API",
                     "学习资产" to if (hasLearningAssets) "已有" else "待创建",
                     "TTS" to if (ttsBlocked) "发布阻塞" else "系统 TTS"
                 )
@@ -1361,7 +1361,7 @@ private fun BetaReadinessPanel(state: MainUiState, viewModel: MainViewModel) {
                 status = if (providerGuide.readyForRealProviderTest || state.providerSettings.mockMode) "可测" else "待自测",
                 isBlocking = !llmReady,
                 body = if (state.providerSettings.mockMode) {
-                    "当前 MOCK_MODE=true，不调用外部 LLM，适合验证 UI、记忆、成果和导出流程。关闭 Mock 后再验证 DeepSeek/OpenAI-compatible 配置。"
+                    "当前处于试用模式，不调用外部 LLM，适合验证 UI、记忆、成果和导出流程。关闭试用模式后再验证 DeepSeek/OpenAI-compatible 配置。"
                 } else {
                     "当前使用 BYO API。${providerGuide.llmStatus}；${providerGuide.searchStatus}。${providerGuide.nextAction}"
                 }
@@ -1780,10 +1780,10 @@ private fun PrivacyDisclosureItem(title: String, body: String) {
 private fun outboundDataDisclosure(settings: ProviderSettings): String =
     when {
         settings.mockMode ->
-            "当前 MOCK_MODE=true，LLM 不调用外部 API。STT/Embedding 默认走本地路线；TTS 当前使用${settings.ttsProviderLabel()}。${settings.ttsReleaseWarning().orEmpty()}"
+            "当前处于试用模式，LLM 不调用外部 API。STT/Embedding 默认走本地路线；TTS 当前使用${settings.ttsProviderLabel()}。${settings.ttsReleaseWarning().orEmpty()}"
         else ->
             buildString {
-                append("当前 MOCK_MODE=false。LLM 可能接收你的问题、最近对话、领域摘要和相关记忆片段。")
+                append("当前已关闭试用模式。LLM 可能接收你的问题、最近对话、领域摘要和相关记忆片段。")
                 append(if (settings.usesLocalStt()) "STT 使用本地路线。" else "云端 STT 可能接收录音片段。")
                 append(if (settings.usesLocalEmbedding()) "Embedding 使用本地路线。" else "云端 Embedding 可能接收被索引的记忆文本。")
                 append("TTS 当前使用${settings.ttsProviderLabel()}，会接收助手回复文本。")
@@ -2923,8 +2923,8 @@ private fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("MOCK_MODE", fontWeight = FontWeight.SemiBold)
-                    Text(if (draftSettings.mockMode) "默认开启，LLM 不调用外部 API" else "已关闭，LLM 使用下方配置")
+                    Text("试用模式", fontWeight = FontWeight.SemiBold)
+                    Text(if (draftSettings.mockMode) "开启后不调用外部 LLM，适合先体验" else "已关闭，将使用你配置的 AI API")
                 }
                 Switch(
                     checked = draftSettings.mockMode,
@@ -2945,7 +2945,7 @@ private fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             PromptPresetButton(
                 label = "DeepSeek 学习路线",
-                description = "填入 DeepSeek base URL 和推荐模型，关闭 Mock，开启本地语音/记忆与免费搜索；保留已输入的 LLM API key。",
+                description = "填入 DeepSeek base URL 和推荐模型，关闭试用模式，开启本地语音/记忆与免费搜索；保留已输入的 LLM API key。",
                 selected = draftSettings.usesDeepSeekLearningDefaults(),
                 onClick = {
                     draftSettings = draftSettings.withDeepSeekLearningDefaults()
@@ -3548,11 +3548,18 @@ private fun SettingsScreen(
         }
         item {
             SectionTitle("当前提供方")
-            ProviderRow("STT", draftSettings.effectiveSttProviderName())
+            ProviderRow(
+                "STT",
+                if (draftSettings.mockMode) {
+                    "试用转写 / 不调用外部 STT"
+                } else {
+                    draftSettings.effectiveSttProviderName()
+                }
+            )
             ProviderRow(
                 "LLM",
                 if (draftSettings.mockMode) {
-                    "MockLlmProvider / mock-short-zh"
+                    "试用回复 / 不调用外部 LLM"
                 } else {
                     "OpenAI-compatible / ${draftSettings.llmModel}"
                 }
@@ -3563,7 +3570,7 @@ private fun SettingsScreen(
                 if (draftSettings.usesLocalEmbedding()) {
                     "Local ONNX / ${draftSettings.embeddingModel} (${draftSettings.embeddingDim})"
                 } else if (draftSettings.mockMode) {
-                    "MockEmbeddingProvider"
+                    "试用向量 / 不调用外部 Embedding"
                 } else {
                     "OpenAI-compatible / ${draftSettings.embeddingModel} (${draftSettings.embeddingDim})"
                 }
@@ -3572,7 +3579,7 @@ private fun SettingsScreen(
                 "Web Search",
                 when {
                     !draftSettings.webSearchEnabled -> "Disabled"
-                    draftSettings.mockMode -> "MockWebSearchProvider"
+                    draftSettings.mockMode -> "试用搜索 / 不调用真实网页"
                     else -> "${draftSettings.webSearchProvider} / ${draftSettings.webSearchMaxResults} results"
                 }
             )
@@ -3669,7 +3676,7 @@ private fun DiagnosticsScreen(state: MainUiState, viewModel: MainViewModel) {
             DiagnosticLine(
                 "外部 API",
                 when {
-                    state.mockMode -> "禁用，MOCK_MODE=true"
+                    state.mockMode -> "试用模式开启"
                     state.providerConfigErrors.isNotEmpty() -> "配置不完整"
                     else -> "启用"
                 }
@@ -3678,7 +3685,7 @@ private fun DiagnosticsScreen(state: MainUiState, viewModel: MainViewModel) {
                 "联网搜索",
                 when {
                     !state.providerSettings.webSearchEnabled -> "关闭"
-                    state.mockMode -> "Mock"
+                    state.mockMode -> "试用模式"
                     state.providerConfigErrors.any { it.field.startsWith("WEB_SEARCH") } -> "配置不完整"
                     else -> "启用"
                 }
