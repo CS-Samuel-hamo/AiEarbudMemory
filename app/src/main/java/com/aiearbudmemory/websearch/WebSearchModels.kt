@@ -93,7 +93,11 @@ data class WebSearchContext(
 
     fun toSnippets(): List<String> =
         hits.mapIndexed { index, hit ->
-            "[${index + 1}] ${hit.domain.ifBlank { "unknown" }}：${hit.title.take(36)}"
+            buildString {
+                append("[${index + 1}] ${hit.domain.ifBlank { "unknown" }}：${hit.title.take(60)}")
+                if (hit.url.isNotBlank()) append("\n${hit.url}")
+                if (hit.snippet.isNotBlank()) append("\n${hit.snippet.take(140)}")
+            }
         }
 
     private companion object {

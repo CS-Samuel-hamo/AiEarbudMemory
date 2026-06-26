@@ -18,4 +18,20 @@ tools/license/*.pem
 tools/license/*.key
 tools/license/*.license
 tools/license/*.token
+keystores/
+*.jks
+*.keystore
+*.p12
+release.env.ps1
+# Model assets — download separately
+app/src/main/assets/models/
+*.onnx
+*.onnx_data
+# Large binary assets — download separately
+app/libs/*.aar
+# Temp files
+compile_*.txt
+cr_*.txt
+temp_*
+temp_vm
 

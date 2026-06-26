@@ -20,6 +20,46 @@ class RagRetriever(
     private val ragEventDao: RagEventDao,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
+    suspend fun searchCandidates(
+        query: String,
+        limit: Int = 5
+    ): List<MemoryCardEntity> =
+        memoryRepository.hybridSearch(query, limit = limit, domainId = null)
+
+    suspend fun retrieveSelected(
+        memoryIds: List<String>,
+        sessionId: String,
+        turnId: String,
+        query: String = "selected-memory-context"
+    ): RagContext {
+        val memories = memoryIds
+            .distinct()
+            .mapNotNull { memoryRepository.getMemory(it) }
+            .filterNot { it.isArchived }
+            .take(8)
+        memoryRepository.markUsed(memories.map { it.id })
+        ragEventDao.insert(
+            RagEventEntity(
+                id = UUID.randomUUID().toString(),
+                sessionId = sessionId,
+                turnId = turnId,
+                query = query,
+                selectedMemoryIds = memories.joinToString(prefix = "[", postfix = "]") { "\"${it.id}\"" },
+                strategy = "selected_memory_context",
+                createdAt = clock()
+            )
+        )
+        Log.i(
+            AiEarbudLog.RAG,
+            "retrieve_selected ids=${memories.joinToString { it.id.take(8) }} count=${memories.size}"
+        )
+        return RagContext(
+            memories = memories,
+            promptContext = memories.toPromptContext(),
+            snippets = memories.toSnippets()
+        )
+    }
+
     suspend fun retrieve(
         query: String,
         sessionId: String,

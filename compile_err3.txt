@@ -1,0 +1,23 @@
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/CommandHandler.kt:257:34 Suspend function 'getMemory' should be called only from a coroutine or another suspend function
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/CommandHandler.kt:268:15 Suspend function 'recentForSession' should be called only from a coroutine or another suspend function
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:816:8 Unresolved reference: WorkflowResult
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:820:17 Unresolved reference: WorkflowResult
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:829:21 Unresolved reference: WorkflowResult
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:841:21 Unresolved reference: WorkflowResult
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:871:17 Unresolved reference: WorkflowResult
+e: file:///D:/AI_projects/蓝牙耳机项目/app/src/main/java/com/aiearbudmemory/conversation/ConversationRepository.kt:878:17 Unresolved reference: WorkflowResult
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 22s

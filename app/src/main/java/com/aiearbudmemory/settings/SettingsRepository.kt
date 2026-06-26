@@ -159,8 +159,8 @@ class SettingsRepository {
             embeddingModel = this[embeddingModelKey]?.ifBlank { ProviderSettings.LOCAL_EMBEDDING_MODEL }
                 ?: ProviderSettings.LOCAL_EMBEDDING_MODEL,
             embeddingDim = this[embeddingDimKey]?.takeIf { it > 0 } ?: ProviderSettings.LOCAL_EMBEDDING_DIM,
-            ttsProvider = this[ttsProviderKey]?.ifBlank { ProviderSettings.TTS_PROVIDER_ANDROID_SYSTEM }
-                ?: ProviderSettings.TTS_PROVIDER_ANDROID_SYSTEM,
+            ttsProvider = this[ttsProviderKey]?.ifBlank { ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE }
+                ?: ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE,
             webSearchEnabled = this[webSearchEnabledKey] ?: false,
             webSearchProvider = provider,
             webSearchBaseUrl = searchBaseUrl,

@@ -230,15 +230,24 @@ class ConfiguredTtsProvider(
 
     override suspend fun synthesize(request: TtsRequest): TtsResult {
         val settings = settingsRepository.snapshot()
-        val provider = if (settings.usesPrototypePiperTts()) {
+        if (settings.usesPrototypePiperTts()) {
             Log.d(AiEarbudLog.TTS, "configured_tts route=local_piper_prototype")
-            localPiperProvider
-        } else {
-            Log.d(AiEarbudLog.TTS, "configured_tts route=android_system")
-            androidSystemProvider
+            lastProvider = localPiperProvider
+            return localPiperProvider.synthesize(request)
         }
-        lastProvider = provider
-        return provider.synthesize(request)
+
+        Log.d(AiEarbudLog.TTS, "configured_tts route=android_system")
+        lastProvider = androidSystemProvider
+        return runCatching {
+            androidSystemProvider.synthesize(request)
+        }.getOrElse { androidError ->
+            Log.w(
+                AiEarbudLog.TTS,
+                "configured_tts_android_failed_fallback_local_piper error=${androidError.safeProviderMessage()}"
+            )
+            lastProvider = localPiperProvider
+            localPiperProvider.synthesize(request)
+        }
     }
 
     override fun stopSpeaking() {
@@ -269,6 +278,13 @@ private fun HttpProviderConfig.postJson(url: URL, body: JSONObject): String =
         body = body.toString().toByteArray(Charsets.UTF_8),
         contentType = "application/json"
     )
+
+private fun Throwable.safeProviderMessage(): String =
+    message
+        ?.replace(Regex("(?i)(api[_-]?key|authorization|token|secret)=?[^\\s,;]+"), "$1=<redacted>")
+        ?.replace(Regex("sk-[A-Za-z0-9_-]{8,}"), "sk-<redacted>")
+        ?.take(180)
+        ?: this::class.java.simpleName
 
 private fun HttpProviderConfig.postBytes(url: URL, body: ByteArray, contentType: String): String {
     var lastIoException: IOException? = null

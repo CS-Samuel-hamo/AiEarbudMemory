@@ -60,6 +60,9 @@ interface TurnDao {
     @Query("SELECT * FROM turns ORDER BY created_at ASC")
     suspend fun listTurns(): List<TurnEntity>
 
+    @Query("SELECT * FROM turns WHERE id IN (:ids) ORDER BY created_at ASC")
+    suspend fun getTurnsByIds(ids: List<String>): List<TurnEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(turn: TurnEntity)
 

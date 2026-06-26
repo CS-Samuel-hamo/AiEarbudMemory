@@ -14,7 +14,7 @@ data class ProviderSettings(
     val embeddingApiKey: String = "",
     val embeddingModel: String = LOCAL_EMBEDDING_MODEL,
     val embeddingDim: Int = LOCAL_EMBEDDING_DIM,
-    val ttsProvider: String = TTS_PROVIDER_ANDROID_SYSTEM,
+    val ttsProvider: String = TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE,
     val webSearchEnabled: Boolean = false,
     val webSearchProvider: String = WEB_SEARCH_PROVIDER_DUCKDUCKGO,
     val webSearchBaseUrl: String = DUCKDUCKGO_SEARCH_BASE_URL,
@@ -212,7 +212,7 @@ data class ProviderSettings(
             embeddingApiKey = "",
             embeddingModel = LOCAL_EMBEDDING_MODEL,
             embeddingDim = LOCAL_EMBEDDING_DIM,
-            ttsProvider = TTS_PROVIDER_ANDROID_SYSTEM
+            ttsProvider = TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE
         )
 
     fun withFreeDuckDuckGoSearch(): ProviderSettings =
@@ -246,7 +246,7 @@ data class ProviderSettings(
             llmModel.trim().equals(DEEPSEEK_RECOMMENDED_MODEL, ignoreCase = true) &&
             usesLocalStt() &&
             usesLocalEmbedding() &&
-            normalizedTtsProvider() == TTS_PROVIDER_ANDROID_SYSTEM &&
+            normalizedTtsProvider() == TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE &&
             usesFreeDuckDuckGoSearch() &&
             normalizedPromptPreset() == PROMPT_PRESET_RESEARCH
 

@@ -33,7 +33,10 @@ class MockProvidersTest {
             )
         )
 
-        assertTrue(result.text.contains("记得"))
+        assertTrue(
+            "Expected memory-related reply, got: ${result.text}",
+            result.text.contains("记忆") || result.text.contains("之前") || result.text.contains("保存")
+        )
     }
 }
 

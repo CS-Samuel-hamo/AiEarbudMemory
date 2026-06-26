@@ -49,6 +49,22 @@ class VoiceCommandParserTest {
         val fuzzyRecall = VoiceCommandParser.parse("调用上一次关于蓝牙耳机的记忆")
         assertEquals(VoiceCommandIntent.RecallMemory, fuzzyRecall?.intent)
         assertEquals("蓝牙耳机", fuzzyRecall?.argument)
+
+        val searchRecall = VoiceCommandParser.parse("找一下跟 DeepSeek API 配置有关的记忆")
+        assertEquals(VoiceCommandIntent.RecallMemory, searchRecall?.intent)
+        assertEquals("deepseekapi配置有关", searchRecall?.argument)
+
+        val select = VoiceCommandParser.parse("用第 1 条和第 3 条")
+        assertEquals(VoiceCommandIntent.SelectMemoryContext, select?.intent)
+        assertEquals("1,3", select?.argument)
+
+        val selectAll = VoiceCommandParser.parse("全部使用")
+        assertEquals(VoiceCommandIntent.SelectMemoryContext, selectAll?.intent)
+        assertEquals("all", selectAll?.argument)
+
+        val saveTarget = VoiceCommandParser.parse("补充到第 2 条")
+        assertEquals(VoiceCommandIntent.SaveToSelectedMemory, saveTarget?.intent)
+        assertEquals("2", saveTarget?.argument)
     }
 
     @Test

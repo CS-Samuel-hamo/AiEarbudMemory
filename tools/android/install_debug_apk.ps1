@@ -1,10 +1,18 @@
 param(
     [string]$ApkPath = "app\build\outputs\apk\debug\app-debug.apk",
     [string]$Serial = "",
+    [switch]$CheckOnly,
+    [switch]$AllowKeepDataUninstall,
+    [switch]$AllowDataLossUninstall,
+    [switch]$NoLaunch,
     [switch]$ShowLogs
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($AllowKeepDataUninstall -and $AllowDataLossUninstall) {
+    throw "Pass either -AllowKeepDataUninstall or -AllowDataLossUninstall, not both."
+}
 
 function Resolve-Adb {
     $sdkAdb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
@@ -16,6 +24,66 @@ function Resolve-Adb {
         return $pathAdb.Source
     }
     throw "adb.exe not found. Install Android platform-tools or update PATH."
+}
+
+function Invoke-Adb {
+    param(
+        [string]$Adb,
+        [string]$Serial,
+        [string[]]$AdbArgs
+    )
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & $Adb -s $Serial @AdbArgs 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    return [pscustomobject]@{
+        ExitCode = $exitCode
+        Output = ($output -join [Environment]::NewLine)
+    }
+}
+
+function Get-InstalledPackageStatus($Adb, $Serial) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $packagePath = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "pm", "path", "com.aiearbudmemory")
+    if ($packagePath.ExitCode -ne 0 -or -not ($packagePath.Output -match "package:")) {
+        $lines.Add("Installed package: com.aiearbudmemory not found on $Serial")
+        return [pscustomobject]@{
+            Present = $false
+            Lines = $lines.ToArray()
+        }
+    }
+
+    $lines.Add("Installed package: com.aiearbudmemory is present on $Serial")
+    $packagePath.Output.Split([Environment]::NewLine) |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+        ForEach-Object { $lines.Add("  $_") }
+
+    $dump = Invoke-Adb -Adb $Adb -Serial $Serial -AdbArgs @("shell", "dumpsys", "package", "com.aiearbudmemory")
+    if ($dump.ExitCode -eq 0) {
+        $interesting = $dump.Output.Split([Environment]::NewLine) |
+            Where-Object {
+                $_ -match "versionCode=|versionName=|firstInstallTime=|lastUpdateTime=|installerPackageName=|signing|Signing"
+            } |
+            Select-Object -First 12
+        foreach ($line in $interesting) {
+            $lines.Add("  $($line.Trim())")
+        }
+    }
+
+    return [pscustomobject]@{
+        Present = $true
+        Lines = $lines.ToArray()
+    }
+}
+
+function Write-InstalledPackageStatus($Status) {
+    foreach ($line in $Status.Lines) {
+        Write-Host $line
+    }
 }
 
 $adb = Resolve-Adb
@@ -45,17 +113,84 @@ if ([string]::IsNullOrWhiteSpace($Serial)) {
 
 $apkInfo = Get-Item -LiteralPath $resolvedApk
 $sizeMb = [math]::Round($apkInfo.Length / 1MB, 1)
+$hash = (Get-FileHash -Path $apkInfo.FullName -Algorithm SHA256).Hash
 Write-Host "Installing $($apkInfo.FullName) ($sizeMb MB) to $Serial"
+Write-Host "SHA256: $hash"
 
-& $adb -s $Serial install -r -g $apkInfo.FullName
-if ($LASTEXITCODE -ne 0) {
-    throw "adb install failed with exit code $LASTEXITCODE"
+$installedStatus = Get-InstalledPackageStatus -Adb $adb -Serial $Serial
+Write-InstalledPackageStatus -Status $installedStatus
+
+if ($CheckOnly) {
+    Write-Host ""
+    Write-Host "CheckOnly is set. No install or uninstall was attempted."
+    Write-Host "If a later install fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE, the phone has the same package id signed with another key."
+    Write-Host "Use -AllowKeepDataUninstall to try preserving app data, or -AllowDataLossUninstall only when deleting old app-local data is acceptable."
+    exit 0
 }
 
-Write-Host "Starting AiEarbudMemory"
-& $adb -s $Serial shell am start -n com.aiearbudmemory/.MainActivity
-if ($LASTEXITCODE -ne 0) {
-    throw "adb start failed with exit code $LASTEXITCODE"
+$install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apkInfo.FullName)
+if ($install.ExitCode -ne 0) {
+    Write-Host $install.Output
+    $signatureMismatch = $install.Output -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|inconsistent certificates"
+    if ($signatureMismatch -and -not $AllowKeepDataUninstall -and -not $AllowDataLossUninstall) {
+        Write-Host ""
+        Write-Host "Install failed because the phone already has com.aiearbudmemory signed with a different key."
+        Write-Host "No data was deleted."
+        Write-Host "Try this first:"
+        Write-Host "  .\tools\android\install_debug_apk.ps1 -CheckOnly"
+        Write-Host "If the old app can still open, export a JSON backup from 资料库 or 设置 first."
+        Write-Host "Then use:"
+        Write-Host "  .\tools\android\install_debug_apk.ps1 -AllowKeepDataUninstall"
+        Write-Host "Use -AllowDataLossUninstall only if deleting old app-local data is acceptable."
+        exit 4
+    }
+    if (-not $signatureMismatch) {
+        throw "adb install failed with exit code $($install.ExitCode)"
+    } elseif ($AllowKeepDataUninstall) {
+        Write-Warning "AllowKeepDataUninstall is set. Running 'adb uninstall -k com.aiearbudmemory' will remove the old APK but ask Android to keep app-local data."
+        Write-Warning "Data preservation is device/OS dependent. Export a JSON backup first if the old build can still open."
+        $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "-k", "com.aiearbudmemory")
+        Write-Host $uninstall.Output
+        if ($uninstall.ExitCode -ne 0) {
+            $requiresCmdPackage = $uninstall.Output -match "cmd package uninstall -k"
+            if (-not $requiresCmdPackage) {
+                throw "adb uninstall -k failed with exit code $($uninstall.ExitCode)"
+            }
+            Write-Warning "This device requires 'adb shell cmd package uninstall -k'. Retrying the keep-data uninstall path."
+            $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("shell", "cmd", "package", "uninstall", "-k", "com.aiearbudmemory")
+            Write-Host $uninstall.Output
+            if ($uninstall.ExitCode -ne 0) {
+                throw "adb shell cmd package uninstall -k failed with exit code $($uninstall.ExitCode)"
+            }
+        }
+        $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apkInfo.FullName)
+        Write-Host $install.Output
+        if ($install.ExitCode -ne 0) {
+            throw "adb install after keep-data uninstall failed with exit code $($install.ExitCode)"
+        }
+    } elseif ($AllowDataLossUninstall) {
+        Write-Warning "AllowDataLossUninstall is set. Uninstalling com.aiearbudmemory will delete app-local data on the phone."
+        $uninstall = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("uninstall", "com.aiearbudmemory")
+        Write-Host $uninstall.Output
+        if ($uninstall.ExitCode -ne 0) {
+            throw "adb uninstall failed with exit code $($uninstall.ExitCode)"
+        }
+        $install = Invoke-Adb -Adb $adb -Serial $Serial -AdbArgs @("install", "-r", "-g", $apkInfo.FullName)
+        Write-Host $install.Output
+        if ($install.ExitCode -ne 0) {
+            throw "adb install after uninstall failed with exit code $($install.ExitCode)"
+        }
+    }
+} else {
+    Write-Host $install.Output
+}
+
+if (-not $NoLaunch) {
+    Write-Host "Starting AiEarbudMemory"
+    & $adb -s $Serial shell am start -n com.aiearbudmemory/.MainActivity
+    if ($LASTEXITCODE -ne 0) {
+        throw "adb start failed with exit code $LASTEXITCODE"
+    }
 }
 
 Write-Host ""

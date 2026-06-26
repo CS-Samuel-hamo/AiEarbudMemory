@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,14 +65,13 @@ import com.aiearbudmemory.data.OutputArtifactEntity
 import com.aiearbudmemory.data.RagEventEntity
 import com.aiearbudmemory.data.SessionSummaryEntity
 import com.aiearbudmemory.data.TurnEntity
-import com.aiearbudmemory.license.ArtifactExportPolicy
 import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.license.LicenseState
 import com.aiearbudmemory.providers.effectiveSttProviderName
-import com.aiearbudmemory.release.StoreComplianceItem
-import com.aiearbudmemory.release.StoreComplianceStatus
 import com.aiearbudmemory.settings.ProviderSettings
 import com.aiearbudmemory.materials.DocumentMaterialReader
+import com.aiearbudmemory.ui.components.EmptyStateCard
+import com.aiearbudmemory.ui.components.TurnRow
 import java.util.Locale
 
 @Composable
@@ -88,11 +88,6 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
             viewModel.startVoiceSession()
         }
     }
-    val obsidianZipDocumentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        viewModel.saveActiveDomainObsidianZipToUri(uri)
-    }
     val jsonBackupDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -103,11 +98,6 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     ) { uri ->
         viewModel.importLocalDataJsonBackupFromUri(uri)
     }
-    val obsidianFolderTreeLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        viewModel.saveActiveDomainObsidianFolderToTree(uri)
-    }
     val materialImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -116,17 +106,11 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     val requestVoiceStart = {
         voicePermissionLauncher.launch(AudioPermissions.runtimePermissionsForVoiceSession())
     }
-    val requestObsidianZipDocumentSave = {
-        obsidianZipDocumentLauncher.launch(viewModel.activeDomainObsidianZipFileName())
-    }
     val requestJsonBackupDocumentSave = {
         jsonBackupDocumentLauncher.launch(viewModel.localDataJsonBackupFileName())
     }
     val requestJsonBackupImport = {
         jsonBackupImportLauncher.launch(arrayOf("application/json", "text/json", "text/plain", "*/*"))
-    }
-    val requestObsidianFolderTreeSave = {
-        obsidianFolderTreeLauncher.launch(null)
     }
     val requestMaterialImport = {
         materialImportLauncher.launch(DocumentMaterialReader.supportedMimeTypes())
@@ -135,7 +119,7 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                AppTab.entries.forEach { tab ->
+                state.visibleAppTabs().forEach { tab ->
                     NavigationBarItem(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
@@ -164,10 +148,8 @@ fun AiEarbudMemoryApp(viewModel: MainViewModel) {
                 AppTab.Library -> LibraryScreen(
                     state,
                     viewModel,
-                    requestObsidianZipDocumentSave,
                     requestJsonBackupDocumentSave,
                     requestJsonBackupImport,
-                    requestObsidianFolderTreeSave,
                     requestMaterialImport
                 )
                 AppTab.Settings -> SettingsScreen(state, viewModel, requestVoiceStart)
@@ -183,6 +165,13 @@ private fun AppTab.icon() = when (this) {
     AppTab.Library -> Icons.AutoMirrored.Filled.List
     AppTab.Settings -> Icons.Filled.Settings
 }
+
+private fun MainUiState.visibleAppTabs(): List<AppTab> =
+    if (activeDomainId != BuiltInDomains.DEFAULT_DOMAIN_ID) {
+        listOf(AppTab.Home, AppTab.Conversation, AppTab.Domain, AppTab.Library, AppTab.Settings)
+    } else {
+        listOf(AppTab.Home, AppTab.Conversation, AppTab.Library, AppTab.Settings)
+    }
 
 @Composable
 private fun Header(state: MainUiState) {
@@ -211,22 +200,19 @@ private fun HomeScreen(
     viewModel: MainViewModel,
     requestVoiceStart: () -> Unit
 ) {
+    val isNewUser = state.sessionCount == 0 && state.allMemories.isEmpty()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            WorkspaceOverviewPanel(state, viewModel)
-        }
-        item {
-            HomeGoalChooserPanel(viewModel)
-        }
-        item {
-            HomePrimaryActionsPanel(state, viewModel, requestVoiceStart)
-        }
-        item {
-            FirstLearningLoopPanel(state, viewModel)
+            HomeOverviewCard(
+                state = state,
+                viewModel = viewModel,
+                isNewUser = isNewUser,
+                requestVoiceStart = requestVoiceStart
+            )
         }
         state.licenseLimitNotice?.let { notice ->
             item {
@@ -264,7 +250,7 @@ private fun HomeScreen(
                 PendingMemorySaveCard(preview, viewModel)
             }
         }
-        if (state.lastInjectedMemorySnippets.isNotEmpty() || state.lastWebSearchSnippets.isNotEmpty()) {
+        if (state.lastContextExplanations.isNotEmpty() || state.lastInjectedMemorySnippets.isNotEmpty() || state.lastWebSearchSnippets.isNotEmpty()) {
             item {
                 EvidencePanel(state)
             }
@@ -287,6 +273,151 @@ private fun HomeScreen(
         }
     }
 }
+
+@Composable
+private fun HomeOverviewCard(
+    state: MainUiState,
+    viewModel: MainViewModel,
+    isNewUser: Boolean,
+    requestVoiceStart: () -> Unit
+) {
+    val activeDomain = state.domains.firstOrNull { it.id == state.activeDomainId }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isNewUser) {
+                // New user: show goal chooser + quick start
+                Text("欢迎使用 AiEarbudMemory", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("用蓝牙耳机或手机麦克风，把你的对话转成学习成果。先选一个目标开始：", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = viewModel::startLearningDomainGoal, modifier = Modifier.weight(1f)) {
+                        Text("🎯 学习领域")
+                    }
+                    OutlinedButton(onClick = viewModel::startDiscussionCaptureGoal, modifier = Modifier.weight(1f)) {
+                        Text("💬 记录讨论")
+                    }
+                    OutlinedButton(onClick = viewModel::startIdeaOrganizingGoal, modifier = Modifier.weight(1f)) {
+                        Text("💡 整理想法")
+                    }
+                }
+            } else {
+                // Returning user: show domain overview
+                Text(activeDomain?.name ?: "当前领域", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                if (activeDomain?.learningGoal?.isNotBlank() == true) {
+                    Text(activeDomain.learningGoal, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                InlineMetricRow(items = listOf(
+                    "会话" to "${state.sessionCount}",
+                    "记忆" to "${state.allMemories.size}",
+                    "成果" to "${state.recentArtifacts.size}",
+                    "待处理" to "${state.openQuestions.count { isActionableOpenQuestion(it) }}"
+                ))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = viewModel::continueLastSession, modifier = Modifier.weight(1f)) {
+                        Text("继续学习")
+                    }
+                    OutlinedButton(onClick = requestVoiceStart, modifier = Modifier.weight(1f)) {
+                        Text("语音学习")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeVoiceInputStatusPanel(
+    state: MainUiState,
+    viewModel: MainViewModel,
+    requestVoiceStart: () -> Unit
+) {
+    SectionTitle("语音输入")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(voiceInputStatusTitle(state), fontWeight = FontWeight.SemiBold)
+            Text(
+                voiceInputStatusDetail(state),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "路由：${state.audioDiagnostics.activeRoute} · 录音：${state.audioDiagnostics.recorderState} · TTS：${state.audioDiagnostics.ttsState}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            state.lastVoiceTranscript?.takeIf { it.isNotBlank() }?.let {
+                Text("最近听到：$it", style = MaterialTheme.typography.bodySmall)
+            }
+            state.lastVoiceReply?.takeIf { it.isNotBlank() }?.let {
+                Text("最近文字回复：$it", style = MaterialTheme.typography.bodySmall)
+            }
+            state.lastVoiceTtsError?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    "朗读失败：$it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            state.audioDiagnostics.lastAudioError?.let {
+                Text(
+                    "音频问题：$it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        when {
+                            state.voiceProcessing -> viewModel.interruptVoiceReply()
+                            !state.audioDiagnostics.voiceSessionActive -> requestVoiceStart()
+                            state.voiceListeningPaused || !state.continuousVoiceActive -> viewModel.resumeVoiceListening()
+                            else -> viewModel.pauseVoiceListening()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(voicePrimaryButtonLabel(state))
+                }
+                OutlinedButton(
+                    onClick = viewModel::refreshAudioDiagnostics,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("刷新")
+                }
+            }
+            OutlinedButton(
+                onClick = { viewModel.selectTab(AppTab.Settings) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("打开音频设置与诊断")
+            }
+        }
+    }
+}
+
+private fun voiceInputStatusTitle(state: MainUiState): String =
+    when {
+        state.voiceProcessing -> "正在处理语音或朗读回复"
+        state.audioDiagnostics.recorderState == "Recording" -> "正在听你说话"
+        state.audioDiagnostics.voiceSessionActive -> "语音会话已启动"
+        else -> "语音未启动：现在不会听你说话"
+    }
+
+private fun voiceInputStatusDetail(state: MainUiState): String =
+    when {
+        state.audioDiagnostics.voiceSessionActive &&
+            (state.audioDiagnostics.activeRoute.contains("Bluetooth", ignoreCase = true) ||
+                state.audioDiagnostics.activeRoute.contains("蓝牙")) ->
+            "当前会尝试使用蓝牙耳机作为通话输入。说完后等待识别和回复。"
+        state.audioDiagnostics.voiceSessionActive ->
+            "当前会使用手机麦克风或系统通信设备输入。蓝牙未进入通话输入时，可以先用手机麦克风验证。"
+        state.audioDiagnostics.bluetoothAvailable ->
+            "系统已发现蓝牙通话设备，但必须先点“开始语音会话”，App 才会打开麦克风。"
+        else ->
+            "未发现蓝牙通话麦克风。你仍然可以先用手机麦克风测试语音和 LLM 是否可用。"
+    }
 
 private fun LicenseState.labelForHome(): String =
     if (isPro) "Pro" else "Free"
@@ -327,7 +458,7 @@ private fun HomeGoalChooserPanel(viewModel: MainViewModel) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "先选你现在要完成的事，App 会把后续对话归到领域、摘要、记忆和成果里。",
+                "先选你现在要完成的事。关键内容由你确认后保存为记忆，之后可以继续调用或导出。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -335,7 +466,7 @@ private fun HomeGoalChooserPanel(viewModel: MainViewModel) {
                 onClick = viewModel::startLearningDomainGoal,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("学习一个领域")
+                Text("开始学习")
             }
             OutlinedButton(
                 onClick = viewModel::startDiscussionCaptureGoal,
@@ -363,7 +494,7 @@ private fun HomePrimaryActionsPanel(
     SectionTitle("开始")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("用已有蓝牙耳机或手机麦克风，把问答沉淀成摘要、记忆和可导出的成果。")
+            Text("用已有蓝牙耳机或手机麦克风，把问答沉淀成可调用、可导出的记忆。")
             Text(
                 "推荐下一步：${guide.stage.nextStepHint}",
                 style = MaterialTheme.typography.bodySmall,
@@ -406,7 +537,7 @@ private fun HomePrimaryActionsPanel(
                     Text("整理笔记")
                 }
                 OutlinedButton(onClick = { viewModel.selectTab(AppTab.Library) }, modifier = Modifier.weight(1f)) {
-                    Text("资料库")
+                    Text("记忆库")
                 }
             }
             val route = when {
@@ -429,10 +560,10 @@ private fun FirstLearningLoopPanel(state: MainUiState, viewModel: MainViewModel)
     val guide = state.firstLoopGuide()
     val activeStep = guide.stage.stepNumber
 
-    SectionTitle("10 分钟首个成果")
+    SectionTitle("10 分钟首个记忆")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("先完成一轮学习：确定领域、问几轮、总结本轮、生成成果。")
+            Text("先完成一轮学习：问几轮、确认记忆、从记忆继续或导出。")
             InlineMetricRow(
                 items = listOf(
                     "进度" to "${guide.completedSteps}/${guide.totalSteps}",
@@ -511,13 +642,9 @@ private fun FirstLoopStepRow(
 
 @Composable
 private fun WorkspaceOverviewPanel(state: MainUiState, viewModel: MainViewModel) {
-    val domain = state.domains.firstOrNull { it.id == state.activeDomainId }
-    val domainMemoryCount = state.allMemories.count { it.domainId == state.activeDomainId }
-    val domainSummaryCount = state.sessionSummaries.count { it.domainId == state.activeDomainId }
-    val domainQuestionCount = state.openQuestions.count { it.domainId == state.activeDomainId }
-    val domainArtifactCount = state.outputArtifacts.count { it.domainId == state.activeDomainId }
+    val activeMemory = state.allMemories.firstOrNull { it.id == state.activeMemoryId }
 
-    SectionTitle("学习工作区")
+    SectionTitle("记忆工作区")
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -528,17 +655,16 @@ private fun WorkspaceOverviewPanel(state: MainUiState, viewModel: MainViewModel)
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(domain?.name ?: "未归档", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(state.licenseState.labelForHome(), style = MaterialTheme.typography.labelMedium)
+                Text(activeMemory?.title ?: "从一条记忆或一个问题开始", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("本地优先", style = MaterialTheme.typography.labelMedium)
             }
-            domain?.learningGoal?.takeIf { it.isNotBlank() }?.let { Text("目标：$it") }
-            domain?.currentQuestion?.takeIf { it.isNotBlank() }?.let { Text("当前问题：$it") }
+            activeMemory?.summary?.takeIf { it.isNotBlank() }?.let { Text("当前记忆：$it") }
             InlineMetricRow(
                 items = listOf(
-                    "记忆" to "$domainMemoryCount",
-                    "摘要" to "$domainSummaryCount",
-                    "问题" to "$domainQuestionCount",
-                    "成果" to "$domainArtifactCount"
+                    "全部记忆" to "${state.allMemories.size}",
+                    "当前背景" to "${state.selectedContextMemoryIds.size}",
+                    "会话" to "${state.sessionCount}",
+                    "导出选择" to "${state.selectedExportMemoryIds.size}"
                 )
             )
             Text(
@@ -550,8 +676,8 @@ private fun WorkspaceOverviewPanel(state: MainUiState, viewModel: MainViewModel)
                 Button(onClick = viewModel::continueLastSession, modifier = Modifier.weight(1f)) {
                     Text("继续上次")
                 }
-                OutlinedButton(onClick = { viewModel.selectTab(AppTab.Domain) }, modifier = Modifier.weight(1f)) {
-                    Text("管理领域")
+                OutlinedButton(onClick = { viewModel.selectTab(AppTab.Library) }, modifier = Modifier.weight(1f)) {
+                    Text("打开记忆库")
                 }
             }
         }
@@ -614,6 +740,16 @@ private fun HomeVoiceSessionCard(state: MainUiState, viewModel: MainViewModel) {
                 OutlinedButton(onClick = viewModel::loadLastTranscriptForCorrection, modifier = Modifier.fillMaxWidth()) {
                     Text("纠正这句话")
                 }
+            }
+            state.lastVoiceReply?.takeIf { it.isNotBlank() }?.let {
+                Text("最近文字回复：$it", style = MaterialTheme.typography.bodySmall)
+            }
+            state.lastVoiceTtsError?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    "朗读失败：$it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             if (state.voiceCorrectionInput.isNotBlank()) {
                 OutlinedTextField(
@@ -684,12 +820,18 @@ private fun EvidencePanel(state: MainUiState) {
     SectionTitle("本轮依据")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.lastContextExplanations.isNotEmpty()) {
+                Text("为什么使用这些记忆", fontWeight = FontWeight.SemiBold)
+                state.lastContextExplanations.take(6).forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (state.lastInjectedMemorySnippets.isNotEmpty()) {
-                Text("调用的资料", fontWeight = FontWeight.SemiBold)
+                Text("已进入回答背景的记忆", fontWeight = FontWeight.SemiBold)
                 state.lastInjectedMemorySnippets.take(4).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
             if (state.lastWebSearchSnippets.isNotEmpty()) {
-                Text("联网搜索结果", fontWeight = FontWeight.SemiBold)
+                Text("联网搜索来源，本轮临时使用，不会自动保存为记忆", fontWeight = FontWeight.SemiBold)
                 state.lastWebSearchSnippets.take(4).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
@@ -732,7 +874,6 @@ private fun PendingMemorySaveCard(preview: MemorySavePreview, viewModel: MainVie
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (preview.willMerge) "准备更新已有记忆" else "准备保存为新记忆", fontWeight = FontWeight.SemiBold)
-            Text("领域：${preview.domainName.ifBlank { preview.domainId }}", style = MaterialTheme.typography.bodySmall)
             preview.targetMemoryTitle?.takeIf { it.isNotBlank() }?.let {
                 Text("将更新：$it", style = MaterialTheme.typography.bodySmall)
             }
@@ -742,7 +883,7 @@ private fun PendingMemorySaveCard(preview: MemorySavePreview, viewModel: MainVie
             if (preview.keywords.isNotBlank()) Text("关键词：${preview.keywords}", style = MaterialTheme.typography.bodySmall)
             if (preview.topics.isNotBlank()) Text("主题：${preview.topics}", style = MaterialTheme.typography.bodySmall)
             if (preview.entities.isNotBlank()) Text("实体：${preview.entities}", style = MaterialTheme.typography.bodySmall)
-            if (preview.mergeReason.isNotBlank()) Text("判断：${preview.mergeReason}", style = MaterialTheme.typography.bodySmall)
+            if (preview.mergeReason.isNotBlank()) Text("保存规则：${preview.mergeReason}", style = MaterialTheme.typography.bodySmall)
             Text(preview.futureUse, style = MaterialTheme.typography.bodySmall)
             Text(
                 "来源 turn：${preview.sourceTurnIds.joinToString(",") { it.take(8) }}",
@@ -890,52 +1031,202 @@ private fun AudioDeviceSelector(
 
 @Composable
 private fun ConversationScreen(state: MainUiState, viewModel: MainViewModel) {
-    val domain = state.domains.firstOrNull { it.id == state.activeDomainId }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        ConversationSessionPanel(state, domain, viewModel)
-        ConversationWorkflowPanel(state, viewModel)
+    val voicePhase = when {
+        state.continuousVoiceActive && state.voiceProcessing -> com.aiearbudmemory.ui.components.VoicePhase.Processing
+        state.continuousVoiceActive -> com.aiearbudmemory.ui.components.VoicePhase.Recording
+        state.lastVoiceReply != null -> com.aiearbudmemory.ui.components.VoicePhase.Replying
+        else -> com.aiearbudmemory.ui.components.VoicePhase.Idle
+    }
+    var showGuide by rememberSaveable { mutableStateOf(state.turns.isEmpty() && state.sessionCount == 0) }
+    var showSessionDetails by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)
         ) {
+            if (showGuide) {
+                item { com.aiearbudmemory.ui.components.FirstTimeGuide(onDismiss = { showGuide = false }) }
+            }
+            if (state.continuousVoiceActive || state.voiceProcessing) {
+                item { com.aiearbudmemory.ui.components.VoiceStateIndicator(phase = voicePhase) }
+            }
+
+            item {
+                SessionDetailsToggle(
+                    expanded = showSessionDetails,
+                    onToggle = { showSessionDetails = !showSessionDetails },
+                    state = state,
+                    viewModel = viewModel
+                )
+            }
+
             if (state.turns.isEmpty()) {
-                item {
-                    EmptyConversationCard(state, viewModel)
-                }
+                item { EmptyConversationCard(state, viewModel) }
             }
             items(state.turns, key = { it.id }) { turn ->
                 TurnRow(turn)
             }
+
+            if (state.pendingMemoryRecallCandidates.isNotEmpty()) {
+                item { MemoryRecallCandidatesPanel(state, viewModel) }
+            }
+            state.pendingMemorySave?.let { preview ->
+                item { PendingMemorySaveCard(preview, viewModel) }
+            }
+            if (state.pendingMemorySaveTargetCandidates.isNotEmpty()) {
+                item { PendingMemorySaveTargetPanel(state, viewModel) }
+            }
+            if (state.lastContextExplanations.isNotEmpty() || state.lastInjectedMemorySnippets.isNotEmpty() || state.lastWebSearchSnippets.isNotEmpty()) {
+                item { EvidencePanel(state) }
+            }
         }
-        state.pendingMemorySave?.let { preview ->
-            PendingMemorySaveCard(preview, viewModel)
-        }
-        if (state.lastInjectedMemorySnippets.isNotEmpty() || state.lastWebSearchSnippets.isNotEmpty()) {
-            EvidencePanel(state)
-        }
+
+        // Input — pinned below LazyColumn, no overlap
         ConversationInputPanel(state, viewModel)
+    }
+}
+
+@Composable
+private fun SessionDetailsToggle(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    state: MainUiState,
+    viewModel: MainViewModel
+) {
+    Card(
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (expanded) "▼ 会话详情" else "▶ 会话详情",
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "${state.turns.size} 条对话 · ${state.selectedContextMemoryIds.size} 条记忆背景",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (expanded) {
+        ConversationSessionPanel(state, viewModel)
+        MemoryContextPanel(state, viewModel)
+        MemoryRecallCandidatesPanel(state, viewModel)
+        ConversationWorkflowPanel(state, viewModel)
+    }
+}
+
+@Composable
+private fun MemoryContextPanel(state: MainUiState, viewModel: MainViewModel) {
+    val contextMemories = state.selectedContextMemoryIds
+        .mapNotNull { id -> state.allMemories.firstOrNull { it.id == id } }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("当前背景：${contextMemories.size} 条记忆", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (contextMemories.isEmpty()) {
+                            "默认只使用当前会话。你可以从记忆库选择，或说“调用关于 X 的记忆”。"
+                        } else {
+                            contextMemories.joinToString(" / ") { it.title.take(18) }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    onClick = viewModel::clearMemoryContext,
+                    enabled = contextMemories.isNotEmpty()
+                ) {
+                    Text("清空")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryRecallCandidatesPanel(state: MainUiState, viewModel: MainViewModel) {
+    if (state.pendingMemoryRecallCandidates.isEmpty()) return
+    SectionTitle("待确认记忆候选")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("搜索：${state.pendingMemoryRecallQuery.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+            state.pendingMemoryRecallCandidates.forEachIndexed { index, memory ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${index + 1}. ${memory.title}", fontWeight = FontWeight.SemiBold)
+                        Text(memory.summary.ifBlank { memory.content.take(80) }, style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = { viewModel.useRecallCandidate(memory) }) {
+                        Text("使用")
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = viewModel::useAllRecallCandidates, modifier = Modifier.weight(1f)) {
+                    Text("全部使用")
+                }
+                OutlinedButton(onClick = viewModel::clearMemoryContext, modifier = Modifier.weight(1f)) {
+                    Text("取消")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingMemorySaveTargetPanel(state: MainUiState, viewModel: MainViewModel) {
+    if (state.pendingMemorySaveTargetCandidates.isEmpty()) return
+    SectionTitle("选择保存位置")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("当前有多条背景记忆，请选择要补充哪一条，或保存为新记忆。")
+            state.pendingMemorySaveTargetCandidates.forEachIndexed { index, memory ->
+                OutlinedButton(
+                    onClick = { viewModel.choosePendingMemorySaveTarget(memory) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("${index + 1}. 补充到：${memory.title}")
+                }
+            }
+            Button(onClick = viewModel::keepPendingMemorySaveAsNew, modifier = Modifier.fillMaxWidth()) {
+                Text("保存为新记忆")
+            }
+        }
     }
 }
 
 @Composable
 private fun ConversationSessionPanel(
     state: MainUiState,
-    domain: DomainEntity?,
     viewModel: MainViewModel
 ) {
     val userTurns = state.turns.count { it.role == "user" }
     val assistantTurns = state.turns.count { it.role != "user" }
-    val domainMemoryCount = state.allMemories.count { it.domainId == state.activeDomainId }
+    val activeMemory = state.allMemories.firstOrNull { it.id == state.activeMemoryId }
     val latestSummary = state.sessionSummaries.firstOrNull { it.domainId == state.activeDomainId }
 
-    SectionTitle("当前学习会话")
+    SectionTitle("当前记忆会话")
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -947,19 +1238,19 @@ private fun ConversationSessionPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(domain?.name ?: "未归档", fontWeight = FontWeight.SemiBold)
+                    Text(activeMemory?.title ?: "普通对话", fontWeight = FontWeight.SemiBold)
                     Text(conversationSessionHint(state), style = MaterialTheme.typography.bodySmall)
                 }
                 Text("${userTurns}/${assistantTurns}", style = MaterialTheme.typography.labelMedium)
             }
-            domain?.currentQuestion?.takeIf { it.isNotBlank() }?.let {
-                Text("当前问题：$it", style = MaterialTheme.typography.bodySmall)
+            activeMemory?.summary?.takeIf { it.isNotBlank() }?.let {
+                Text("当前记忆：$it", style = MaterialTheme.typography.bodySmall)
             }
             InlineMetricRow(
                 items = listOf(
                     "本轮问题" to "$userTurns",
                     "本轮回复" to "$assistantTurns",
-                    "领域记忆" to "$domainMemoryCount",
+                    "背景记忆" to "${state.selectedContextMemoryIds.size}",
                     "摘要" to if (latestSummary == null) "0" else "1"
                 )
             )
@@ -1166,16 +1457,16 @@ private fun EmptyConversationCard(state: MainUiState, viewModel: MainViewModel) 
 }
 
 private fun activeDomainNameForPrompt(state: MainUiState): String =
-    state.domains.firstOrNull { it.id == state.activeDomainId }?.name?.takeIf { it.isNotBlank() } ?: "这个领域"
+    state.allMemories.firstOrNull { it.id == state.activeMemoryId }?.title
+        ?: state.domains.firstOrNull { it.id == state.activeDomainId }?.name?.takeIf { it.isNotBlank() }
+        ?: "这个主题"
 
 @Composable
 private fun CommercialEntitlementPanel(state: MainUiState, viewModel: MainViewModel) {
-    val domainCount = state.domains.count { it.id != BuiltInDomains.DEFAULT_DOMAIN_ID }
     val memoryCount = state.allMemories.size
-    val artifactCount = state.outputArtifacts.size
     val isPro = state.licenseState.isPro
 
-    SectionTitle("版本与授权")
+    SectionTitle("授权与后续云服务")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -1186,35 +1477,20 @@ private fun CommercialEntitlementPanel(state: MainUiState, viewModel: MainViewMo
                 Column(modifier = Modifier.weight(1f)) {
                     Text(state.licenseState.displayName(), fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (isPro) {
-                            "本地 Pro 已解锁领域、记忆、会话和成果限制。"
-                        } else {
-                            "Free 可以完整体验一轮学习闭环，适合验证是否长期使用。"
-                        },
+                        "当前本地 BYO API 版本不限制记忆、会话和本地导出；未来收费主要用于云同步、多设备、搜索聚合和自动化。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(if (isPro) "已解锁" else "体验中", style = MaterialTheme.typography.labelMedium)
+                Text("本地可用", style = MaterialTheme.typography.labelMedium)
             }
 
-            UsageLimitRow(
-                label = "领域",
-                used = domainCount,
-                limit = if (isPro) null else LicensePolicy.FREE_DOMAIN_LIMIT,
-                hint = "长期学习空间"
-            )
-            UsageLimitRow(
-                label = "长期记忆",
-                used = memoryCount,
-                limit = if (isPro) null else LicensePolicy.FREE_MEMORY_LIMIT,
-                hint = "未来回答会调用"
-            )
-            UsageLimitRow(
-                label = "成果",
-                used = artifactCount,
-                limit = if (isPro) null else LicensePolicy.FREE_ARTIFACT_LIMIT,
-                hint = "Markdown 可编辑导出"
+            InlineMetricRow(
+                items = listOf(
+                    "记忆" to "$memoryCount",
+                    "会话" to "${state.sessionCount}",
+                    "本地导出" to "不限"
+                )
             )
 
             if (isPro) {
@@ -1224,23 +1500,18 @@ private fun CommercialEntitlementPanel(state: MainUiState, viewModel: MainViewMo
                 state.licenseState.activationFingerprint.takeIf { it.isNotBlank() }?.let {
                     Text("本地授权指纹：$it", style = MaterialTheme.typography.labelSmall)
                 }
-                EntitlementText("Pro 包含", "无限本地领域、长期记忆、会话和成果；BYO LLM/STT/TTS/Embedding；Markdown/JSON 导出。")
-                EntitlementText("Pro 不包含", "不包含模型额度、云同步、代付 API、硬件服务或后台云存储。")
+                EntitlementText("已激活", "保留授权状态；本地核心功能不依赖订阅。")
+                EntitlementText("未来 Plus", "云同步、多设备、模板库、搜索聚合、自动周报和自动化工作流。")
                 OutlinedButton(onClick = viewModel::resetLicenseToFree, modifier = Modifier.fillMaxWidth()) {
                     Text("切回 Free 测试")
                 }
             } else {
-                EntitlementText("Free 包含", "1 个自建领域、20 条长期记忆、5 个成果；可使用试用模式、本地路线和手动导出。")
-                EntitlementText("Free 导出", ArtifactExportPolicy.freeWatermarkSummary())
-                EntitlementText("Pro 解锁", "无限本地领域、长期记忆、会话和成果；适合长期个人学习资产管理。")
+                EntitlementText("本地使用", "当前不限制本地记忆、会话和导出。")
+                EntitlementText("未来收费", "云同步、多设备、模板库、搜索聚合、自动周报和自动化工作流。")
                 Text(
-                    freeLimitWarning(domainCount, memoryCount, artifactCount),
+                    "已有本地数据不会因为未订阅而被锁住。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isAnyFreeLimitReached(domainCount, memoryCount, artifactCount)) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SettingsTextField(
                     label = "Beta 授权码或签名授权文本",
@@ -1555,11 +1826,6 @@ private fun ReleaseReadinessItemRow(item: ReleaseReadinessItem) {
 
 @Composable
 private fun StoreComplianceItemRow(item: StoreComplianceItem) {
-    val color = when (item.status) {
-        StoreComplianceStatus.Ready -> MaterialTheme.colorScheme.primary
-        StoreComplianceStatus.ReviewNeeded -> MaterialTheme.colorScheme.tertiary
-        StoreComplianceStatus.Missing -> MaterialTheme.colorScheme.error
-    }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1567,7 +1833,7 @@ private fun StoreComplianceItemRow(item: StoreComplianceItem) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(item.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text(item.status.label, color = color, style = MaterialTheme.typography.labelMedium)
+            Text(item.status.label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
         Text(
             item.detail,
@@ -1820,6 +2086,38 @@ private fun PrivacyDisclosurePanel(
 }
 
 @Composable
+private fun FeedbackSection() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SectionTitle("反馈与支持")
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("问题、建议或想法？欢迎反馈，帮助改进产品。", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:aiearbudmemory@example.com")
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "AiEarbudMemory 反馈")
+                        }
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("📧 邮件反馈") }
+                OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                            data = android.net.Uri.parse("https://github.com/your-org/aiearbudmemory/issues")
+                        }
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("🐛 提交 Issue") }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PrivacyDisclosureItem(title: String, body: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
@@ -1833,7 +2131,7 @@ private fun outboundDataDisclosure(settings: ProviderSettings): String =
             "当前处于试用模式，LLM 不调用外部 API。STT/Embedding 默认走本地路线；TTS 当前使用${settings.ttsProviderLabel()}。${settings.ttsReleaseWarning().orEmpty()}"
         else ->
             buildString {
-                append("当前已关闭试用模式。LLM 可能接收你的问题、最近对话、领域摘要和相关记忆片段。")
+                append("当前已关闭试用模式。LLM 可能接收你的问题、最近对话，以及你明确选中的记忆背景。")
                 append(if (settings.usesLocalStt()) "STT 使用本地路线。" else "云端 STT 可能接收录音片段。")
                 append(if (settings.usesLocalEmbedding()) "Embedding 使用本地路线。" else "云端 Embedding 可能接收被索引的记忆文本。")
                 append("TTS 当前使用${settings.ttsProviderLabel()}，会接收助手回复文本。")
@@ -1909,7 +2207,16 @@ private fun ConversationInputPanel(state: MainUiState, viewModel: MainViewModel)
             enabled = state.conversationInput.isNotBlank() && !state.sending,
             modifier = Modifier.weight(1f)
         ) {
-            Text(if (state.sending) "发送中" else "发送")
+            if (state.sending) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("发送中")
+            } else {
+                Text("发送")
+            }
         }
     }
 }
@@ -2432,54 +2739,152 @@ private fun String.matchesDomainQuery(query: String): Boolean {
 private fun LibraryScreen(
     state: MainUiState,
     viewModel: MainViewModel,
-    requestObsidianZipDocumentSave: () -> Unit,
     requestJsonBackupDocumentSave: () -> Unit,
     requestJsonBackupImport: () -> Unit,
-    requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        LibraryOverviewPanel(
-            state,
-            viewModel,
-            requestObsidianZipDocumentSave,
-            requestJsonBackupDocumentSave,
-            requestJsonBackupImport,
-            requestObsidianFolderTreeSave,
-            requestMaterialImport
-        )
-        LibraryTabSelector(state, viewModel)
-        when (state.selectedLibraryTab) {
-            LibraryTab.Memories -> MemoryScreen(state, viewModel, modifier = Modifier.weight(1f))
-            LibraryTab.Summaries -> SummaryLibrary(state, modifier = Modifier.weight(1f))
-            LibraryTab.Questions -> QuestionLibrary(state, viewModel, modifier = Modifier.weight(1f))
-            LibraryTab.Artifacts -> ArtifactLibrary(state, viewModel, modifier = Modifier.weight(1f))
+    var showLibraryOverview by rememberSaveable { mutableStateOf(false) }
+    val selectedMemory = state.allMemories.firstOrNull { it.id == state.selectedMemoryId }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Collapsible library overview
+        item {
+            LibraryOverviewToggle(
+                expanded = showLibraryOverview,
+                onToggle = { showLibraryOverview = !showLibraryOverview },
+                state = state
+            )
+        }
+        if (showLibraryOverview) {
+            item {
+                LibraryOverviewContent(state, viewModel, requestJsonBackupDocumentSave, requestJsonBackupImport, requestMaterialImport)
+            }
+        }
+
+        // Memory detail card
+        selectedMemory?.let { memory ->
+            item {
+                MemoryDetailCard(
+                    memory = memory,
+                    sourceTurns = state.selectedMemorySourceTurns,
+                    pendingDelete = state.pendingDeleteMemoryId == memory.id,
+                    viewModel = viewModel
+                )
+            }
+        }
+
+        // Memory create/edit form
+        item {
+            MemoryForm(state, viewModel)
+        }
+
+        // Search + memory list
+        item { MemorySearchBar(state, viewModel) }
+        item {
+            memorySearchSummary(state)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+        }
+        items(state.visibleMemories, key = { it.id }) { memory ->
+            MemoryRow(memory, state, viewModel)
         }
     }
+}
+
+@Composable
+private fun LibraryOverviewToggle(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    state: MainUiState
+) {
+    Card(
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (expanded) "▼ 记忆库概览" else "▶ 记忆库概览",
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "${state.allMemories.size} 条记忆 · ${state.selectedExportMemoryIds.size} 已选",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemoryForm(state: MainUiState, viewModel: MainViewModel) {
+    SectionTitle(if (state.editingMemoryId == null) "创建记忆" else "编辑记忆")
+    OutlinedTextField(value = state.memoryTitle, onValueChange = viewModel::updateMemoryTitle, modifier = Modifier.fillMaxWidth(), label = { Text("标题") })
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = state.memoryType, onValueChange = viewModel::updateMemoryType, modifier = Modifier.fillMaxWidth(), label = { Text("类型") })
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = state.memoryProjectTag, onValueChange = viewModel::updateMemoryProjectTag, modifier = Modifier.fillMaxWidth(), label = { Text("项目标签") })
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(value = state.memoryContent, onValueChange = viewModel::updateMemoryContent, modifier = Modifier.fillMaxWidth(), label = { Text("内容") }, minLines = 3)
+    Spacer(Modifier.height(8.dp))
+    Button(onClick = viewModel::createMemoryCard, modifier = Modifier.fillMaxWidth(), enabled = state.memoryContent.isNotBlank()) {
+        Text(if (state.editingMemoryId == null) "保存记忆" else "更新记忆")
+    }
+}
+
+@Composable
+private fun MemorySearchBar(state: MainUiState, viewModel: MainViewModel) {
+    SectionTitle("搜索记忆")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value = state.memorySearch, onValueChange = viewModel::updateMemorySearch, modifier = Modifier.weight(1f), label = { Text("关键词") }, singleLine = true)
+        Button(onClick = viewModel::searchMemory) { Text("搜索") }
+        if (state.memorySearchAppliedQuery.isNotBlank()) {
+            OutlinedButton(onClick = viewModel::clearMemorySearch) { Text("清空") }
+        }
+    }
+}
+
+@Composable
+private fun MemoryRow(memory: com.aiearbudmemory.data.MemoryCardEntity, state: MainUiState, viewModel: MainViewModel) {
+    MemoryCardRow(
+        memory = memory,
+        viewModel = viewModel,
+        inContext = memory.id in state.selectedContextMemoryIds,
+        selectedForExport = memory.id in state.selectedExportMemoryIds
+    )
+}
+
+@Composable
+private fun LibraryOverviewContent(
+    state: MainUiState,
+    viewModel: MainViewModel,
+    requestJsonBackupDocumentSave: () -> Unit,
+    requestJsonBackupImport: () -> Unit,
+    requestMaterialImport: () -> Unit
+) {
+    LibraryOverviewPanel(state, viewModel, requestJsonBackupDocumentSave, requestJsonBackupImport, requestMaterialImport)
 }
 
 @Composable
 private fun LibraryOverviewPanel(
     state: MainUiState,
     viewModel: MainViewModel,
-    requestObsidianZipDocumentSave: () -> Unit,
     requestJsonBackupDocumentSave: () -> Unit,
     requestJsonBackupImport: () -> Unit,
-    requestObsidianFolderTreeSave: () -> Unit,
     requestMaterialImport: () -> Unit
 ) {
-    val domain = state.domains.firstOrNull { it.id == state.activeDomainId }
-    val memoryCount = state.allMemories.count { it.domainId == state.activeDomainId }
-    val summaryCount = state.sessionSummaries.count { it.domainId == state.activeDomainId }
-    val questionCount = state.openQuestions.count { it.domainId == state.activeDomainId }
-    val artifactCount = state.outputArtifacts.count { it.domainId == state.activeDomainId }
-
+    var showAdvancedLibraryTools by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
-        SectionTitle("资料库")
+        SectionTitle("记忆库")
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -2491,61 +2896,141 @@ private fun LibraryOverviewPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(domain?.name ?: "未归档", fontWeight = FontWeight.SemiBold)
-                        Text(libraryTabHint(state.selectedLibraryTab), style = MaterialTheme.typography.bodySmall)
+                        Text("搜索、选择、调用和导出记忆", fontWeight = FontWeight.SemiBold)
+                        Text("对话默认不会扫全库；只有你选中的记忆才会进入当前背景。", style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(state.selectedLibraryTab.label, style = MaterialTheme.typography.labelMedium)
+                    Text("${state.selectedExportMemoryIds.size} 已选", style = MaterialTheme.typography.labelMedium)
                 }
                 InlineMetricRow(
                     items = listOf(
-                        "记忆" to "$memoryCount",
-                        "摘要" to "$summaryCount",
-                        "问题" to "$questionCount",
-                        "成果" to "$artifactCount"
+                        "记忆" to "${state.allMemories.size}",
+                        "当前背景" to "${state.selectedContextMemoryIds.size}",
+                        "导出选择" to "${state.selectedExportMemoryIds.size}",
+                        "会话" to "${state.sessionCount}"
                     )
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = requestJsonBackupImport, modifier = Modifier.weight(1f)) {
-                        Text("导入 JSON")
+                Text("导出整理方式", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.memoryExportTemplate == MEMORY_EXPORT_TEMPLATE_RAW) {
+                        Button(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_RAW) }, modifier = Modifier.weight(1f)) {
+                            Text("原始")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_RAW) }, modifier = Modifier.weight(1f)) {
+                            Text("原始")
+                        }
                     }
-                    OutlinedButton(onClick = requestMaterialImport, modifier = Modifier.weight(1f)) {
+                    if (state.memoryExportTemplate == MEMORY_EXPORT_TEMPLATE_STUDY_NOTE) {
+                        Button(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_STUDY_NOTE) }, modifier = Modifier.weight(1f)) {
+                            Text("笔记")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_STUDY_NOTE) }, modifier = Modifier.weight(1f)) {
+                            Text("笔记")
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.memoryExportTemplate == MEMORY_EXPORT_TEMPLATE_QUESTION_TREE) {
+                        Button(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_QUESTION_TREE) }, modifier = Modifier.weight(1f)) {
+                            Text("问题树")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_QUESTION_TREE) }, modifier = Modifier.weight(1f)) {
+                            Text("问题树")
+                        }
+                    }
+                    if (state.memoryExportTemplate == MEMORY_EXPORT_TEMPLATE_ACTION_PLAN) {
+                        Button(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_ACTION_PLAN) }, modifier = Modifier.weight(1f)) {
+                            Text("行动清单")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.selectMemoryExportTemplate(MEMORY_EXPORT_TEMPLATE_ACTION_PLAN) }, modifier = Modifier.weight(1f)) {
+                            Text("行动清单")
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("包含来源原始对话", style = MaterialTheme.typography.labelMedium)
+                        Text("关闭时只导出整理后的记忆内容。", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = state.memoryExportIncludeSourceDialogue,
+                        onCheckedChange = viewModel::updateMemoryExportIncludeSourceDialogue
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = requestMaterialImport, modifier = Modifier.weight(1f)) {
                         Text("\u5bfc\u5165\u8d44\u6599")
                     }
-                }
-                ArtifactTemplateSelector(state, viewModel, compact = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = viewModel::exportActiveDomainMarkdownBundle, modifier = Modifier.weight(1f)) {
-                        Text("导出领域包")
-                    }
-                    OutlinedButton(onClick = viewModel::exportActiveDomainObsidianFolder, modifier = Modifier.weight(1f)) {
-                        Text("Obsidian 包")
+                    OutlinedButton(onClick = { showAdvancedLibraryTools = !showAdvancedLibraryTools }, modifier = Modifier.weight(1f)) {
+                        Text(if (showAdvancedLibraryTools) "隐藏高级" else "高级工具")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = viewModel::shareActiveDomainObsidianZip, modifier = Modifier.weight(1f)) {
-                        Text("分享 ZIP")
+                    Button(
+                        onClick = viewModel::exportSelectedMemoriesMarkdown,
+                        enabled = state.selectedExportMemoryIds.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("导出所选")
                     }
+                    OutlinedButton(
+                        onClick = viewModel::shareSelectedMemoriesMarkdown,
+                        enabled = state.selectedExportMemoryIds.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("分享所选")
+                    }
+                }
+                OutlinedButton(
+                    onClick = viewModel::clearMemoryExportSelection,
+                    enabled = state.selectedExportMemoryIds.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("清空选择")
+                }
+                if (showAdvancedLibraryTools) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = requestJsonBackupImport, modifier = Modifier.weight(1f)) {
+                            Text("导入 JSON")
+                        }
+                        OutlinedButton(onClick = requestJsonBackupDocumentSave, modifier = Modifier.weight(1f)) {
+                            Text("保存 JSON")
+                        }
+                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = viewModel::shareSelectedMemoriesObsidianZip,
+                        enabled = state.selectedExportMemoryIds.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Obsidian ZIP")
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::exportSelectedMemoriesToNotion,
+                        enabled = state.selectedExportMemoryIds.isNotEmpty() && !state.notionExporting,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (state.notionExporting) "Notion 中" else "Notion")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = viewModel::shareLocalDataJsonBackup, modifier = Modifier.weight(1f)) {
                         Text("分享 JSON")
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = requestObsidianZipDocumentSave, modifier = Modifier.weight(1f)) {
-                        Text("\u4fdd\u5b58 ZIP")
-                    }
-                    OutlinedButton(onClick = requestJsonBackupDocumentSave, modifier = Modifier.weight(1f)) {
-                        Text("保存 JSON")
+                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.weight(1f)) {
+                        Text("完整备份")
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = viewModel::exportMemories, modifier = Modifier.fillMaxWidth()) {
-                        Text("导出到本机")
-                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = requestObsidianFolderTreeSave, modifier = Modifier.weight(1f)) {
-                        Text("写入文件夹")
-                    }
+                state.memoryExportResult?.let {
+                    Text("导出：$it", style = MaterialTheme.typography.labelSmall)
                 }
                 state.domainBundleExportResult?.let {
                     Text("领域包：$it", style = MaterialTheme.typography.labelSmall)
@@ -2620,7 +3105,7 @@ private fun LibraryTabSelector(state: MainUiState, viewModel: MainViewModel) {
 }
 
 @Composable
-private fun SummaryLibrary(state: MainUiState, modifier: Modifier = Modifier.fillMaxSize()) {
+private fun SummaryLibrary(state: MainUiState, onGoToConversation: () -> Unit = {}, modifier: Modifier = Modifier.fillMaxSize()) {
     val items = state.sessionSummaries.filter { it.domainId == state.activeDomainId }
     LazyColumn(
         modifier = modifier,
@@ -2632,7 +3117,13 @@ private fun SummaryLibrary(state: MainUiState, modifier: Modifier = Modifier.fil
             Text("用于“继续上次”，不是长期记忆。")
         }
         if (items.isEmpty()) {
-            item { Text("当前领域还没有摘要。结束一轮对话或点击“总结本轮”后会出现在这里。") }
+            item {
+                EmptyStateCard(
+                    message = "当前领域还没有摘要。完成对话后点总结本轮。",
+                    actionLabel = "去对话页",
+                    onAction = onGoToConversation
+                )
+            }
         } else {
             items(items, key = { it.id }) { summary ->
                 SessionSummaryRow(summary)
@@ -2663,7 +3154,12 @@ private fun QuestionLibrary(
             Text("这些问题来自本轮摘要，用来继续深挖当前领域。")
         }
         if (items.isEmpty()) {
-            item { Text("当前领域还没有开放问题。") }
+            item {
+                EmptyStateCard(
+                    message = "当前领域还没有开放问题。完成对话后点「总结本轮」自动生成。",
+                    actionLabel = "去对话页"
+                )
+            }
         } else {
             items(items, key = { it.id }) { question ->
                 OpenQuestionRow(question, viewModel)
@@ -2707,7 +3203,15 @@ private fun ArtifactLibrary(
             }
         }
         if (items.isEmpty()) {
-            item { Text("当前领域还没有产出物。可以先选择一个模板，生成学习笔记、问题树、周复盘、行业地图或行动计划。") }
+            item {
+                EmptyStateCard(
+                    message = "当前领域还没有产出物。选择一个模板来生成本领域的第一个成果。",
+                    actionLabel = "生成学习笔记",
+                    onAction = { viewModel.generateStudyNote() },
+                    secondaryActionLabel = "生成问题树",
+                    onSecondaryAction = { viewModel.generateQuestionTree() }
+                )
+            }
         } else {
             items(items, key = { it.id }) { artifact ->
                 OutputArtifactRow(artifact, viewModel)
@@ -2836,6 +3340,7 @@ private fun MemoryScreen(
             item {
                 MemoryDetailCard(
                     memory = memory,
+                    sourceTurns = state.selectedMemorySourceTurns,
                     pendingDelete = state.pendingDeleteMemoryId == memory.id,
                     viewModel = viewModel
                 )
@@ -2928,7 +3433,12 @@ private fun MemoryScreen(
             PrivacyControls(state, viewModel)
         }
         items(state.visibleMemories, key = { it.id }) { memory ->
-            MemoryCardRow(memory, viewModel)
+            MemoryCardRow(
+                memory = memory,
+                viewModel = viewModel,
+                inContext = memory.id in state.selectedContextMemoryIds,
+                selectedForExport = memory.id in state.selectedExportMemoryIds
+            )
         }
     }
 }
@@ -2990,7 +3500,7 @@ private fun SettingsScreen(
         item {
             SectionTitle("快速配置")
             Text(
-                "推荐先用本地 STT、本地 Embedding、Android 系统 TTS，只把 LLM 交给你自己的 DeepSeek/OpenAI-compatible API。联网搜索默认走 DuckDuckGo，无需搜索 API key。",
+                "推荐先用本地 STT、本地 Embedding、本地 Piper 朗读，只把 LLM 交给你自己的 DeepSeek/OpenAI-compatible API。联网搜索默认走 DuckDuckGo，无需搜索 API key。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3011,7 +3521,7 @@ private fun SettingsScreen(
                 description = "STT、Embedding 和默认 TTS 都回到本地/系统路线，减少外部 API 暴露面。",
                 selected = draftSettings.usesLocalStt() &&
                     draftSettings.usesLocalEmbedding() &&
-                    draftSettings.normalizedTtsProvider() == ProviderSettings.TTS_PROVIDER_ANDROID_SYSTEM,
+                    draftSettings.normalizedTtsProvider() == ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE,
                 onClick = {
                     draftSettings = draftSettings.withLocalSpeechAndMemoryDefaults()
                     useCloudStt = false
@@ -3073,14 +3583,14 @@ private fun SettingsScreen(
         item {
             SectionTitle("TTS 朗读")
             Text(
-                "默认使用 Android 系统 TTS，走手机当前语音引擎；Piper Xiao Ya 只保留为原型验证路线。",
+                "默认使用本地 Piper 原型语音，先保证通话可用；Android 系统 TTS 仍可手动选择，失败时会自动回退到 Piper。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
             PromptPresetButton(
                 label = "Android 系统 TTS",
-                description = "默认路线，不打包原型语音模型，适合商业 Beta 验证。",
+                description = "使用手机当前文字转语音引擎；如果系统 TTS 初始化失败，会自动回退到 Piper。",
                 selected = draftSettings.normalizedTtsProvider() == ProviderSettings.TTS_PROVIDER_ANDROID_SYSTEM,
                 onClick = {
                     draftSettings = draftSettings.copy(ttsProvider = ProviderSettings.TTS_PROVIDER_ANDROID_SYSTEM)
@@ -3089,7 +3599,7 @@ private fun SettingsScreen(
             )
             PromptPresetButton(
                 label = "Piper 原型语音",
-                description = "仅用于原型验证；商业发布前必须替换或取得授权。",
+                description = "本地离线朗读，当前用于恢复稳定通话；商业发布前必须替换或取得授权。",
                 selected = draftSettings.normalizedTtsProvider() == ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE,
                 onClick = {
                     draftSettings = draftSettings.copy(ttsProvider = ProviderSettings.TTS_PROVIDER_LOCAL_PIPER_PROTOTYPE)
@@ -3097,11 +3607,14 @@ private fun SettingsScreen(
                 }
             )
         }
-        item {
+        if (showAdvanced) item {
             CommercialEntitlementPanel(state, viewModel)
         }
         item {
             PrivacyDisclosurePanel(state, viewModel, draftSettings)
+        }
+        item {
+            FeedbackSection()
         }
         item {
             SectionTitle("LLM")
@@ -3857,25 +4370,7 @@ private fun InlineMetricRow(items: List<Pair<String, String>>) {
     }
 }
 
-@Composable
-private fun TurnRow(turn: TurnEntity) {
-    val role = if (turn.role == "user") "用户" else "助手"
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (turn.role == "user") {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            }
-        )
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(role, fontWeight = FontWeight.SemiBold)
-            Text(turn.content)
-        }
-    }
-}
+// TurnRow moved to ui/components/ChatBubble.kt
 
 @Composable
 private fun DomainRow(domain: DomainEntity, selected: Boolean, onSelect: () -> Unit) {
@@ -4167,6 +4662,7 @@ private fun PrivacyControls(state: MainUiState, viewModel: MainViewModel) {
 @Composable
 private fun MemoryDetailCard(
     memory: MemoryCardEntity,
+    sourceTurns: List<TurnEntity>,
     pendingDelete: Boolean,
     viewModel: MainViewModel
 ) {
@@ -4216,6 +4712,29 @@ private fun MemoryDetailCard(
                 OutlinedButton(onClick = { viewModel.editMemoryCard(memory) }, modifier = Modifier.weight(1f)) {
                     Text("编辑")
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { viewModel.toggleMemoryContext(memory) }, modifier = Modifier.weight(1f)) {
+                    Text("加入当前背景")
+                }
+                OutlinedButton(onClick = { viewModel.toggleMemoryExportSelection(memory) }, modifier = Modifier.weight(1f)) {
+                    Text("选为导出")
+                }
+            }
+            if (sourceTurns.isNotEmpty()) {
+                HorizontalDivider()
+                Text("来源原始对话", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                sourceTurns.take(8).forEach { turn ->
+                    Text(
+                        "${turn.role}: ${turn.content.trim().replace(Regex("\\s+"), " ").take(220)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (sourceTurns.size > 8) {
+                    Text("还有 ${sourceTurns.size - 8} 条来源对话，可在导出时选择包含。", style = MaterialTheme.typography.labelSmall)
+                }
+            } else if (memorySourceCount(memory) > 0) {
+                Text("来源对话未加载或不在本机；导出时仍会保留来源 turn 信息。", style = MaterialTheme.typography.bodySmall)
             }
             if (memory.type == "source") {
                 Button(
@@ -4277,9 +4796,9 @@ private fun memoryTypeLabel(type: String): String =
 
 private fun memoryUseHint(memory: MemoryCardEntity): String =
     if (memory.userPinned) {
-        "置顶记忆会在相关对话中更优先被参考。"
+        "置顶记忆在搜索和手动选择时更容易被看到。"
     } else {
-        "当未来问题命中这些关键词、主题或实体时，这条记忆会作为上下文候选。"
+        "只有当你打开、选择或明确调用相关记忆时，它才会进入对话背景。"
     }
 
 private fun memorySourceCount(memory: MemoryCardEntity): Int {
@@ -4292,7 +4811,12 @@ private fun memorySourceCount(memory: MemoryCardEntity): Int {
 }
 
 @Composable
-private fun MemoryCardRow(memory: MemoryCardEntity, viewModel: MainViewModel) {
+private fun MemoryCardRow(
+    memory: MemoryCardEntity,
+    viewModel: MainViewModel,
+    inContext: Boolean = false,
+    selectedForExport: Boolean = false
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -4317,6 +4841,14 @@ private fun MemoryCardRow(memory: MemoryCardEntity, viewModel: MainViewModel) {
                 }
                 OutlinedButton(onClick = { viewModel.continueFromMemory(memory) }, modifier = Modifier.weight(1f)) {
                     Text("继续问")
+                }
+                OutlinedButton(onClick = { viewModel.toggleMemoryContext(memory) }, modifier = Modifier.weight(1f)) {
+                    Text(if (inContext) "移出背景" else "作背景")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { viewModel.toggleMemoryExportSelection(memory) }, modifier = Modifier.weight(1f)) {
+                    Text(if (selectedForExport) "取消导出" else "选为导出")
                 }
                 OutlinedButton(onClick = { viewModel.toggleMemoryPinned(memory) }, modifier = Modifier.weight(1f)) {
                     Text(if (memory.userPinned) "取消置顶" else "置顶")

@@ -1,12 +1,14 @@
 package com.aiearbudmemory.ui
 
 import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import android.util.Log
 import com.aiearbudmemory.app.AppContainer
 import com.aiearbudmemory.audio.AudioDiagnostics
+import com.aiearbudmemory.audio.VoiceSoundFeedback
 import com.aiearbudmemory.conversation.MemorySavePreview
 import com.aiearbudmemory.diagnostics.AiEarbudLog
 import com.aiearbudmemory.diagnostics.CrashReportSummary
@@ -21,9 +23,8 @@ import com.aiearbudmemory.data.OutputArtifactEntity
 import com.aiearbudmemory.data.RagEventEntity
 import com.aiearbudmemory.data.SessionSummaryEntity
 import com.aiearbudmemory.data.TurnEntity
-import com.aiearbudmemory.license.ArtifactExportPolicy
-import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.license.LicenseState
+import com.aiearbudmemory.license.LicensePolicy
 import com.aiearbudmemory.conversation.ArtifactGenerationOptions
 import com.aiearbudmemory.conversation.ConversationIntentRouter
 import com.aiearbudmemory.conversation.ConversationWorkflowAction
@@ -65,7 +66,7 @@ enum class AppTab(val label: String) {
     Home("首页"),
     Conversation("对话"),
     Domain("领域"),
-    Library("资料库"),
+    Library("记忆库"),
     Settings("设置")
 }
 
@@ -88,6 +89,12 @@ data class LicenseLimitNotice(
     val message: String
 )
 
+const val MEMORY_EXPORT_TEMPLATE_RAW = "raw"
+const val MEMORY_EXPORT_TEMPLATE_STUDY_NOTE = "study_note"
+const val MEMORY_EXPORT_TEMPLATE_QUESTION_TREE = "question_tree"
+const val MEMORY_EXPORT_TEMPLATE_ACTION_PLAN = "action_plan"
+
+@Stable
 data class MainUiState(
     val selectedTab: AppTab = AppTab.Home,
     val selectedLibraryTab: LibraryTab = LibraryTab.Memories,
@@ -120,12 +127,22 @@ data class MainUiState(
     val memoryProjectTag: String = "",
     val editingMemoryId: String? = null,
     val selectedMemoryId: String? = null,
+    val activeMemoryId: String? = null,
+    val selectedContextMemoryIds: List<String> = emptyList(),
+    val pendingMemoryRecallQuery: String? = null,
+    val pendingMemoryRecallCandidates: List<MemoryCardEntity> = emptyList(),
+    val pendingMemorySaveTargetCandidates: List<MemoryCardEntity> = emptyList(),
+    val selectedExportMemoryIds: List<String> = emptyList(),
+    val memoryExportTemplate: String = MEMORY_EXPORT_TEMPLATE_RAW,
+    val memoryExportIncludeSourceDialogue: Boolean = false,
+    val selectedMemorySourceTurns: List<TurnEntity> = emptyList(),
     val pendingDeleteMemoryId: String? = null,
     val memorySearch: String = "",
     val memorySearchAppliedQuery: String = "",
     val visibleMemories: List<MemoryCardEntity> = emptyList(),
     val allMemories: List<MemoryCardEntity> = emptyList(),
     val lastInjectedMemorySnippets: List<String> = emptyList(),
+    val lastContextExplanations: List<String> = emptyList(),
     val lastWebSearchSnippets: List<String> = emptyList(),
     val pendingMemorySave: MemorySavePreview? = null,
     val memoryExportResult: String? = null,
@@ -165,6 +182,8 @@ data class MainUiState(
     val voiceListeningPaused: Boolean = false,
     val continuousVoiceActive: Boolean = false,
     val lastVoiceTranscript: String? = null,
+    val lastVoiceReply: String? = null,
+    val lastVoiceTtsError: String? = null,
     val lastVoiceCaptureSummary: String? = null,
     val localEmbeddingTesting: Boolean = false,
     val localEmbeddingTestResult: String? = null,
@@ -195,7 +214,6 @@ class MainViewModel(
     init {
         ensureDefaultDomain()
         startDebugSession()
-        observeLicense()
         observeSettings()
         observeExternalExportSettings()
         observeDomains()
@@ -203,6 +221,7 @@ class MainViewModel(
         observeMemories()
         observeDiagnostics()
         refreshCrashReportSummary()
+        container.headsetButtonController.start { toggleVoiceSession() }
     }
 
     fun selectTab(tab: AppTab) {
@@ -216,13 +235,13 @@ class MainViewModel(
     fun prepareFirstDomainSetup() {
         _uiState.update {
             it.copy(
-                selectedTab = AppTab.Domain,
+                selectedTab = AppTab.Library,
                 domainName = "",
                 domainDescription = "",
                 domainLearningGoal = "",
                 domainCurrentQuestion = "",
                 domainKeywords = "",
-                status = "先创建一个学习领域，例如：AI 耳机、半导体、宏观经济"
+                status = "现在以记忆为中心使用；可以先创建一条记忆，或直接开始对话。"
             )
         }
     }
@@ -243,23 +262,13 @@ class MainViewModel(
 
     fun startLearningDomainGoal() {
         recordBetaEvent("home_goal_selected", "goal=learning_domain")
-        val state = _uiState.value
-        val hasRealDomain = state.activeDomainId != BuiltInDomains.DEFAULT_DOMAIN_ID &&
-            state.domains.any { it.id == state.activeDomainId && it.name.isNotBlank() }
-        if (hasRealDomain) {
-            startGuidedTextLearning()
-            return
-        }
         _uiState.update {
             it.copy(
-                selectedTab = AppTab.Domain,
-                domainLearningGoal = it.domainLearningGoal.ifBlank {
-                    "系统学习一个领域，形成问题树、长期记忆和可导出成果"
+                selectedTab = AppTab.Conversation,
+                conversationInput = it.conversationInput.ifBlank {
+                    "我想围绕一个主题持续学习，请先帮我搭一个入门框架、关键概念和三个最值得继续深挖的问题。"
                 },
-                domainCurrentQuestion = it.domainCurrentQuestion.ifBlank {
-                    "这个领域的底层结构是什么？"
-                },
-                status = "先创建一个领域，再开始第一轮学习"
+                status = "已准备好开始学习。后续你可以说“记住这个”保存关键内容。"
             )
         }
     }
@@ -368,7 +377,7 @@ class MainViewModel(
         val name = state.domainName.trim()
         if (name.isBlank()) return
         val isEditing = state.domains.any { it.id == state.activeDomainId && it.id != BuiltInDomains.DEFAULT_DOMAIN_ID }
-        if (!isEditing && !canCreateDomain(state)) {
+        if (!isEditing && !canCreateDomain()) {
             showLicenseLimit(LicenseLimitKind.Domain)
             return
         }
@@ -466,8 +475,16 @@ class MainViewModel(
                             ?: result.workflowIntent?.let { intent -> "已执行：${intent.displayName}" }
                             ?: "已按纠正文本生成回复",
                         lastInjectedMemorySnippets = result.injectedMemorySnippets,
+                        lastContextExplanations = result.contextExplanations,
                         lastWebSearchSnippets = result.webSearchSnippets,
-                        pendingMemorySave = result.pendingMemorySave
+                        pendingMemorySave = result.pendingMemorySave,
+                        pendingMemoryRecallQuery = result.pendingMemoryRecallQuery
+                            ?: it.pendingMemoryRecallQuery.takeIf { result.pendingMemoryRecallCandidates.isEmpty() },
+                        pendingMemoryRecallCandidates = result.pendingMemoryRecallCandidates
+                            .ifEmpty { if (result.clearsPendingMemoryRecall()) emptyList() else it.pendingMemoryRecallCandidates },
+                        pendingMemorySaveTargetCandidates = result.pendingMemorySaveTargetCandidates,
+                        selectedContextMemoryIds = result.contextMemoryIds,
+                        activeMemoryId = result.contextMemoryIds.toActiveMemoryId(it.activeMemoryId)
                     )
                 }
                 handleWorkflowSideEffects(result)
@@ -501,7 +518,8 @@ class MainViewModel(
             _uiState.update {
                 it.copy(
                     sending = true,
-                    conversationInput = if (clearInput) "" else it.conversationInput
+                    conversationInput = if (clearInput) "" else it.conversationInput,
+                    lastVoiceReply = null
                 )
             }
             runCatching {
@@ -518,7 +536,7 @@ class MainViewModel(
                     ?: result.webSearchSummary?.let { summary ->
                         "联网搜索：${summary.query}，${summary.statusText}，来源 ${summary.sourceCount} 条"
                     }
-                    ?: "已保存对话，RAG 命中 ${result.ragMemoryCount} 条记忆"
+                    ?: "已保存对话，使用背景记忆 ${result.ragMemoryCount} 条"
                 _uiState.update {
                     it.copy(
                         sending = false,
@@ -528,8 +546,16 @@ class MainViewModel(
                         artifactEditContent = generatedArtifact?.content ?: it.artifactEditContent,
                         status = status,
                         lastInjectedMemorySnippets = result.injectedMemorySnippets,
+                        lastContextExplanations = result.contextExplanations,
                         lastWebSearchSnippets = result.webSearchSnippets,
-                        pendingMemorySave = result.pendingMemorySave
+                        pendingMemorySave = result.pendingMemorySave,
+                        pendingMemoryRecallQuery = result.pendingMemoryRecallQuery
+                            ?: it.pendingMemoryRecallQuery.takeIf { result.pendingMemoryRecallCandidates.isEmpty() },
+                        pendingMemoryRecallCandidates = result.pendingMemoryRecallCandidates
+                            .ifEmpty { if (result.clearsPendingMemoryRecall()) emptyList() else it.pendingMemoryRecallCandidates },
+                        pendingMemorySaveTargetCandidates = result.pendingMemorySaveTargetCandidates,
+                        selectedContextMemoryIds = result.contextMemoryIds,
+                        activeMemoryId = result.contextMemoryIds.toActiveMemoryId(it.activeMemoryId)
                     )
                 }
                 handleWorkflowSideEffects(result)
@@ -584,6 +610,7 @@ class MainViewModel(
                         lastInjectedMemorySnippets = listOfNotNull(restore.summarySnippet) +
                             restore.questionSnippets +
                             restore.memorySnippets,
+                        lastContextExplanations = emptyList(),
                         lastWebSearchSnippets = emptyList(),
                         status = "已继续上次：${restore.session.title ?: "学习会话"}，带入 ${restore.memorySnippets.size} 条记忆、${restore.questionSnippets.size} 个问题"
                     )
@@ -757,7 +784,7 @@ class MainViewModel(
     }
 
     fun generateWeeklyReview() {
-        if (!canCreateArtifact(_uiState.value)) {
+        if (!canCreateArtifact()) {
             showLicenseLimit(LicenseLimitKind.Artifact)
             return
         }
@@ -788,7 +815,7 @@ class MainViewModel(
     }
 
     private fun generateOutputArtifact(type: String) {
-        if (!canCreateArtifact(_uiState.value)) {
+        if (!canCreateArtifact()) {
             showLicenseLimit(LicenseLimitKind.Artifact)
             return
         }
@@ -907,24 +934,18 @@ class MainViewModel(
     fun exportArtifact(artifact: OutputArtifactEntity) {
         viewModelScope.launch {
             runCatching {
-                val exportPayload = ArtifactExportPolicy.payloadFor(artifact, _uiState.value.licenseState)
                 val safeName = artifact.title.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(48)
                 val file = withContext(Dispatchers.IO) {
-                    container.writeExportFile("$safeName.md", exportPayload.fileContent)
+                    container.writeExportFile("$safeName.md", artifact.content)
                 }
                 val exported = artifact.copy(status = "exported", updatedAt = System.currentTimeMillis())
                 container.database.outputArtifactDao().upsert(exported)
-                Triple(file.absolutePath, exported, exportPayload)
-            }.onSuccess { result ->
-                val (_, exported, exportPayload) = result
-                recordBetaEvent(
-                    "artifact_exported",
-                    "artifact_id=${exported.id} type=${exported.type} tier=${exportPayload.tierLabel} watermarked=${exportPayload.watermarked}"
-                )
+                val path = file.absolutePath
+                recordBetaEvent("artifact_exported", "artifact_id=${exported.id} type=${exported.type}")
                 _uiState.update {
                     it.copy(
                         artifactEditContent = if (it.selectedArtifactId == exported.id) exported.content else it.artifactEditContent,
-                        status = "${exportPayload.userMessage} 路径：${result.first}"
+                        status = "已导出：$path"
                     )
                 }
             }.onFailure { error ->
@@ -1052,7 +1073,7 @@ class MainViewModel(
     }
 
     fun generateStudyPlanFromMaterial(memory: MemoryCardEntity) {
-        if (!canCreateArtifact(_uiState.value)) {
+        if (!canCreateArtifact()) {
             showLicenseLimit(LicenseLimitKind.Artifact)
             return
         }
@@ -1165,7 +1186,7 @@ class MainViewModel(
         val content = state.memoryContent.trim()
         if (content.isBlank()) return
         val editingId = state.editingMemoryId
-        if (editingId == null && !canCreateMemory(state)) {
+        if (editingId == null && !canCreateMemory()) {
             showLicenseLimit(LicenseLimitKind.Memory)
             return
         }
@@ -1212,10 +1233,6 @@ class MainViewModel(
 
     fun confirmPendingMemorySave() {
         val preview = _uiState.value.pendingMemorySave ?: return
-        if (preview.targetMemoryId == null && !canCreateMemory(_uiState.value)) {
-            showLicenseLimit(LicenseLimitKind.Memory)
-            return
-        }
         viewModelScope.launch {
             runCatching {
                 container.conversationRepository.confirmMemorySave(preview)
@@ -1227,6 +1244,9 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         pendingMemorySave = null,
+                        pendingMemorySaveTargetCandidates = emptyList(),
+                        selectedMemoryId = memory.id,
+                        selectedMemorySourceTurns = emptyList(),
                         status = if (preview.willMerge) {
                             "已更新记忆：${memory.title}"
                         } else {
@@ -1234,12 +1254,45 @@ class MainViewModel(
                         }
                     )
                 }
+                loadMemorySourceTurns(memory)
                 val appliedQuery = _uiState.value.memorySearchAppliedQuery
                 refreshMemorySearch(appliedQuery, updateStatus = false)
             }.onFailure { error ->
                 recordBetaEvent("memory_preview_confirm_failed", "error=${error.safeUiMessage().take(120)}")
                 _uiState.update { it.copy(status = "保存待确认记忆失败：${error.safeUiMessage()}") }
             }
+        }
+    }
+
+    fun choosePendingMemorySaveTarget(memory: MemoryCardEntity) {
+        val preview = _uiState.value.pendingMemorySave ?: return
+        _uiState.update {
+            it.copy(
+                pendingMemorySave = preview.copy(
+                    targetMemoryId = memory.id,
+                    willMerge = true,
+                    targetMemoryTitle = memory.title,
+                    mergeReason = "你手动选择了这条记忆，本次保存会补充到原卡片。"
+                ),
+                pendingMemorySaveTargetCandidates = emptyList(),
+                status = "已选择更新记忆：${memory.title}"
+            )
+        }
+    }
+
+    fun keepPendingMemorySaveAsNew() {
+        val preview = _uiState.value.pendingMemorySave ?: return
+        _uiState.update {
+            it.copy(
+                pendingMemorySave = preview.copy(
+                    targetMemoryId = null,
+                    willMerge = false,
+                    targetMemoryTitle = null,
+                    mergeReason = "你选择保存为新记忆。"
+                ),
+                pendingMemorySaveTargetCandidates = emptyList(),
+                status = "本次将保存为新记忆"
+            )
         }
     }
 
@@ -1299,8 +1352,80 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 selectedMemoryId = memory.id,
+                selectedMemorySourceTurns = emptyList(),
                 pendingDeleteMemoryId = null,
                 status = "正在查看记忆：${memory.title}"
+            )
+        }
+        loadMemorySourceTurns(memory)
+    }
+
+    fun toggleMemoryContext(memory: MemoryCardEntity) {
+        val sessionId = _uiState.value.sessionId ?: return
+        _uiState.update { state ->
+            val nextIds = if (memory.id in state.selectedContextMemoryIds) {
+                state.selectedContextMemoryIds - memory.id
+            } else {
+                state.selectedContextMemoryIds + memory.id
+            }
+            container.conversationRepository.setContextMemories(sessionId, nextIds)
+            state.copy(
+                selectedContextMemoryIds = nextIds,
+                activeMemoryId = nextIds.toActiveMemoryId(state.activeMemoryId),
+                status = if (nextIds.isEmpty()) {
+                    "已清空当前记忆背景"
+                } else {
+                    "当前背景：${nextIds.size} 条记忆"
+                }
+            )
+        }
+    }
+
+    fun useRecallCandidate(memory: MemoryCardEntity) {
+        val sessionId = _uiState.value.sessionId ?: return
+        val nextIds = (_uiState.value.selectedContextMemoryIds + memory.id).distinct()
+        container.conversationRepository.setContextMemories(sessionId, nextIds)
+        _uiState.update {
+            it.copy(
+                selectedContextMemoryIds = nextIds,
+                activeMemoryId = nextIds.toActiveMemoryId(it.activeMemoryId),
+                pendingMemoryRecallCandidates = emptyList(),
+                pendingMemoryRecallQuery = null,
+                status = "已加入当前背景：${memory.title}"
+            )
+        }
+    }
+
+    fun useAllRecallCandidates() {
+        val sessionId = _uiState.value.sessionId ?: return
+        val candidateIds = _uiState.value.pendingMemoryRecallCandidates.map { it.id }
+        if (candidateIds.isEmpty()) return
+        val nextIds = (_uiState.value.selectedContextMemoryIds + candidateIds).distinct()
+        container.conversationRepository.setContextMemories(sessionId, nextIds)
+        _uiState.update {
+            it.copy(
+                selectedContextMemoryIds = nextIds,
+                activeMemoryId = nextIds.toActiveMemoryId(it.activeMemoryId),
+                pendingMemoryRecallCandidates = emptyList(),
+                pendingMemoryRecallQuery = null,
+                status = "已把 ${candidateIds.size} 条候选记忆加入当前背景"
+            )
+        }
+    }
+
+    fun clearMemoryContext() {
+        val sessionId = _uiState.value.sessionId
+        if (sessionId != null) {
+            container.conversationRepository.clearContextMemories(sessionId)
+        }
+        _uiState.update {
+            it.copy(
+                selectedContextMemoryIds = emptyList(),
+                activeMemoryId = null,
+                pendingMemoryRecallCandidates = emptyList(),
+                pendingMemoryRecallQuery = null,
+                pendingMemorySaveTargetCandidates = emptyList(),
+                status = "已清空当前记忆背景"
             )
         }
     }
@@ -1309,6 +1434,7 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 selectedMemoryId = null,
+                selectedMemorySourceTurns = emptyList(),
                 pendingDeleteMemoryId = null,
                 status = "已关闭记忆详情"
             )
@@ -1317,9 +1443,17 @@ class MainViewModel(
 
     fun continueFromMemory(memory: MemoryCardEntity) {
         val prompt = "请基于记忆《${memory.title}》继续深入：${memory.summary.ifBlank { memory.content }.take(220)}。请给我三个下一步问题，并建议先问哪一个。"
+        val sessionId = _uiState.value.sessionId
+        if (sessionId != null) {
+            container.conversationRepository.setContextMemories(sessionId, listOf(memory.id))
+        }
         _uiState.update {
             it.copy(
                 selectedTab = AppTab.Conversation,
+                activeMemoryId = memory.id,
+                selectedContextMemoryIds = listOf(memory.id),
+                pendingMemoryRecallCandidates = emptyList(),
+                pendingMemoryRecallQuery = null,
                 conversationInput = prompt,
                 status = "已从记忆继续提问：${memory.title}"
             )
@@ -1361,6 +1495,10 @@ class MainViewModel(
             _uiState.update {
                 it.copy(
                     selectedMemoryId = if (it.selectedMemoryId == memory.id) null else it.selectedMemoryId,
+                    selectedMemorySourceTurns = if (it.selectedMemoryId == memory.id) emptyList() else it.selectedMemorySourceTurns,
+                    activeMemoryId = if (it.activeMemoryId == memory.id) null else it.activeMemoryId,
+                    selectedContextMemoryIds = it.selectedContextMemoryIds - memory.id,
+                    selectedExportMemoryIds = it.selectedExportMemoryIds - memory.id,
                     pendingDeleteMemoryId = null,
                     status = "已删除记忆：${memory.title}"
                 )
@@ -1387,6 +1525,217 @@ class MainViewModel(
                 }
             }.onFailure { error ->
                 _uiState.update { it.copy(status = "导出失败：${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun toggleMemoryExportSelection(memory: MemoryCardEntity) {
+        _uiState.update { state ->
+            val nextIds = if (memory.id in state.selectedExportMemoryIds) {
+                state.selectedExportMemoryIds - memory.id
+            } else {
+                state.selectedExportMemoryIds + memory.id
+            }
+            state.copy(
+                selectedExportMemoryIds = nextIds,
+                status = if (nextIds.isEmpty()) {
+                    "未选择导出记忆"
+                } else {
+                    "已选择 ${nextIds.size} 条记忆用于导出"
+                }
+            )
+        }
+    }
+
+    fun clearMemoryExportSelection() {
+        _uiState.update {
+            it.copy(
+                selectedExportMemoryIds = emptyList(),
+                status = "已清空导出选择"
+            )
+        }
+    }
+
+    fun selectMemoryExportTemplate(template: String) {
+        val normalized = when (template) {
+            MEMORY_EXPORT_TEMPLATE_STUDY_NOTE,
+            MEMORY_EXPORT_TEMPLATE_QUESTION_TREE,
+            MEMORY_EXPORT_TEMPLATE_ACTION_PLAN -> template
+            else -> MEMORY_EXPORT_TEMPLATE_RAW
+        }
+        _uiState.update {
+            it.copy(
+                memoryExportTemplate = normalized,
+                status = "已切换记忆整理格式：${normalized.toMemoryExportTemplateLabel()}"
+            )
+        }
+    }
+
+    fun updateMemoryExportIncludeSourceDialogue(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                memoryExportIncludeSourceDialogue = enabled,
+                status = if (enabled) {
+                    "导出会包含来源原始对话"
+                } else {
+                    "导出只包含整理后的记忆内容"
+                }
+            )
+        }
+    }
+
+    fun exportSelectedMemoriesMarkdown() {
+        val state = _uiState.value
+        val selectedMemories = state.selectedExportMemoryIds
+            .mapNotNull { id -> state.allMemories.firstOrNull { it.id == id } }
+        if (selectedMemories.isEmpty()) {
+            _uiState.update { it.copy(status = "请先在记忆库选择要导出的记忆") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val file = withContext(Dispatchers.IO) {
+                    val content = buildSelectedMemoryExportMarkdown(selectedMemories)
+                    container.writeExportFile(
+                        fileName = selectedMemories.memoryExportFileName(),
+                        content = content
+                    )
+                }
+                file.absolutePath
+            }.onSuccess { path ->
+                _uiState.update {
+                    it.copy(
+                        memoryExportResult = path,
+                        status = "已导出 ${selectedMemories.size} 条记忆：$path"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(status = "导出所选记忆失败：${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun shareSelectedMemoriesMarkdown() {
+        val state = _uiState.value
+        val selectedMemories = state.selectedExportMemoryIds
+            .mapNotNull { id -> state.allMemories.firstOrNull { it.id == id } }
+        if (selectedMemories.isEmpty()) {
+            _uiState.update { it.copy(status = "请先在记忆库选择要分享的记忆") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val file = withContext(Dispatchers.IO) {
+                    val content = buildSelectedMemoryExportMarkdown(selectedMemories)
+                    container.writeExportFile(
+                        fileName = selectedMemories.memoryExportFileName(),
+                        content = content
+                    )
+                }
+                container.shareExportFile(
+                    file = file,
+                    title = "分享所选记忆 Markdown",
+                    mimeType = "text/markdown"
+                )
+                file.absolutePath
+            }.onSuccess { path ->
+                _uiState.update {
+                    it.copy(memoryExportResult = path, status = "已生成并打开所选记忆分享：$path")
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(status = "分享所选记忆失败：${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun shareSelectedMemoriesObsidianZip() {
+        val state = _uiState.value
+        val selectedMemories = state.selectedExportMemoryIds
+            .mapNotNull { id -> state.allMemories.firstOrNull { it.id == id } }
+        if (selectedMemories.isEmpty()) {
+            _uiState.update { it.copy(status = "请先在记忆库选择要导出的记忆") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val file = withContext(Dispatchers.IO) {
+                    val template = _uiState.value.memoryExportTemplate
+                    val includeSourceDialogue = _uiState.value.memoryExportIncludeSourceDialogue
+                    container.writeExportZip(
+                        fileName = "aiearbudmemory-selected-memories-${System.currentTimeMillis()}.zip",
+                        files = selectedMemories.associate { memory ->
+                            val sourceTurns = if (includeSourceDialogue) {
+                                container.database.turnDao().getTurnsByIds(memory.sourceTurnIdList())
+                            } else {
+                                emptyList()
+                            }
+                            "memories/${memory.safeMemoryMarkdownFileName()}" to
+                                listOf(memory).toSelectedMemoryMarkdown(
+                                    template = template,
+                                    sourceTurnsByMemory = mapOf(memory.id to sourceTurns)
+                                )
+                        }
+                    )
+                }
+                container.shareExportFile(
+                    file = file,
+                    title = "分享所选记忆 Obsidian ZIP"
+                )
+                file.absolutePath
+            }.onSuccess { path ->
+                _uiState.update {
+                    it.copy(memoryExportResult = path, status = "已生成并打开 Obsidian ZIP 分享：$path")
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(status = "分享 Obsidian ZIP 失败：${error.safeUiMessage()}") }
+            }
+        }
+    }
+
+    fun exportSelectedMemoriesToNotion() {
+        val state = _uiState.value
+        val selectedMemories = state.selectedExportMemoryIds
+            .mapNotNull { id -> state.allMemories.firstOrNull { it.id == id } }
+        if (selectedMemories.isEmpty()) {
+            _uiState.update { it.copy(status = "请先在记忆库选择要导出到 Notion 的记忆") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(notionExporting = true, notionExportResult = null, status = "正在导出所选记忆到 Notion") }
+            runCatching {
+                val artifact = OutputArtifactEntity(
+                    id = "selected-memory-export-${UUID.randomUUID()}",
+                    domainId = BuiltInDomains.DEFAULT_DOMAIN_ID,
+                    type = "memory_export",
+                    title = "所选记忆导出",
+                    content = buildSelectedMemoryExportMarkdown(selectedMemories),
+                    sourceSessionIds = selectedMemories.mapNotNull { it.sourceSessionId }.distinct().joinToString(","),
+                    sourceMemoryIds = selectedMemories.joinToString(",") { it.id },
+                    status = "exported",
+                    createdAt = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis()
+                )
+                container.notionExporter.exportArtifact(
+                    config = _uiState.value.externalExportSettings.requireNotionConfig(),
+                    artifact = artifact,
+                    domainName = "所选记忆"
+                )
+            }.onSuccess { result ->
+                _uiState.update {
+                    it.copy(
+                        notionExporting = false,
+                        notionExportResult = result.url.ifBlank { result.pageId },
+                        status = "已导出所选记忆到 Notion：${result.url.ifBlank { result.pageId }}"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        notionExporting = false,
+                        notionExportResult = error.safeUiMessage(),
+                        status = "导出所选记忆到 Notion 失败：${error.safeUiMessage()}"
+                    )
+                }
             }
         }
     }
@@ -1478,21 +1827,8 @@ class MainViewModel(
             _uiState.update { it.copy(status = "\u5df2\u53d6\u6d88\u5bfc\u5165\u8d44\u6599") }
             return
         }
-        val state = _uiState.value
-        val remaining = if (state.licenseState.isPro) {
-            uris.size
-        } else {
-            (LicensePolicy.FREE_MEMORY_LIMIT - state.allMemories.size).coerceAtLeast(0)
-        }
-        if (remaining <= 0) {
-            showLicenseLimit(
-                LicenseLimitKind.Memory,
-                "\u5bfc\u5165\u8d44\u6599\u4f1a\u53d8\u6210\u5f53\u524d\u9886\u57df\u7684 source \u8d44\u6599\u5361\uff0cFree \u7248\u8bb0\u5fc6/\u8d44\u6599\u989d\u5ea6\u5df2\u7528\u5b8c\u3002"
-            )
-            return
-        }
-        val selectedUris = uris.take(remaining)
-        val skippedByLimit = uris.size - selectedUris.size
+        val selectedUris = uris
+        val skippedByLimit = 0
         viewModelScope.launch {
             _uiState.update { it.copy(status = "\u6b63\u5728\u5bfc\u5165 ${selectedUris.size} \u4e2a\u8d44\u6599\u6587\u4ef6") }
             var imported = 0
@@ -1772,8 +2108,15 @@ class MainViewModel(
                         memorySearchAppliedQuery = "",
                         visibleMemories = emptyList(),
                         allMemories = emptyList(),
+                        activeMemoryId = null,
+                        selectedContextMemoryIds = emptyList(),
+                        pendingMemoryRecallCandidates = emptyList(),
+                        pendingMemorySaveTargetCandidates = emptyList(),
+                        selectedExportMemoryIds = emptyList(),
+                        selectedMemorySourceTurns = emptyList(),
                         turns = emptyList(),
                         lastInjectedMemorySnippets = emptyList(),
+                        lastContextExplanations = emptyList(),
                         lastWebSearchSnippets = emptyList(),
                         pendingMemorySave = null,
                         selectedArtifactId = null,
@@ -1895,11 +2238,21 @@ class MainViewModel(
         }
     }
 
+    /** Toggle voice session on/off — called by headset button controller. */
+    fun toggleVoiceSession() {
+        if (_uiState.value.continuousVoiceActive) {
+            stopVoiceSession()
+        } else {
+            startVoiceSession()
+        }
+    }
+
     fun startVoiceSession() {
         continuousVoiceRequested = true
         turnAssembler.reset()
         recordBetaEvent("voice_session_start_requested")
         container.voiceSessionController.requestStartVoiceSession()
+        viewModelScope.launch { VoiceSoundFeedback.playStartTone() }
         _uiState.update {
             it.copy(
                 continuousVoiceActive = true,
@@ -2008,18 +2361,8 @@ class MainViewModel(
     }
 
     fun recordCommercialSignal(eventName: String) {
-        val signal = CommercialValidationSignals.firstOrNull { it.eventName == eventName }
-        if (signal == null) {
-            _uiState.update { it.copy(status = "未知商业验证信号：$eventName") }
-            return
-        }
-        recordBetaEvent(
-            name = signal.eventName,
-            metadata = "kind=${signal.kind.name} label=${signal.kind.label} active_domain=${_uiState.value.activeDomainId}"
-        )
-        _uiState.update {
-            it.copy(status = "已记录商业验证信号：${signal.kind.label}")
-        }
+        recordBetaEvent(name = eventName, metadata = "active_domain=${_uiState.value.activeDomainId}")
+        _uiState.update { it.copy(status = "已记录") }
     }
 
     fun markBetaScriptStep(stepId: String, passed: Boolean) {
@@ -2116,55 +2459,23 @@ class MainViewModel(
         _uiState.update { it.copy(licenseActivationInput = value) }
     }
 
-    fun activateProLicense() {
-        val code = _uiState.value.licenseActivationInput.trim()
-        if (code.isBlank()) return
-        viewModelScope.launch {
-            runCatching {
-                container.licenseRepository.activate(code)
-            }.onSuccess { result ->
-                _uiState.update {
-                    it.copy(
-                        licenseState = result.state,
-                        licenseActivationInput = if (result.success) "" else it.licenseActivationInput,
-                        licenseLimitNotice = if (result.success) null else it.licenseLimitNotice,
-                        status = result.message
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update { it.copy(status = "激活失败：${error.safeUiMessage()}") }
-            }
-        }
+    fun dismissLicenseLimitNotice() {
+        _uiState.update { it.copy(licenseLimitNotice = null) }
     }
 
     fun resetLicenseToFree() {
-        viewModelScope.launch {
-            runCatching {
-                container.licenseRepository.resetToFree()
-            }.onSuccess { state ->
-                _uiState.update {
-                    it.copy(
-                        licenseState = state,
-                        licenseActivationInput = "",
-                        status = "已切回 Free 体验版"
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update { it.copy(status = "切换 Free 失败：${error.safeUiMessage()}") }
-            }
-        }
+        _uiState.update { it.copy(status = "开源版，无使用限制") }
     }
 
-    fun dismissLicenseLimitNotice() {
-        _uiState.update { it.copy(licenseLimitNotice = null) }
+    fun activateProLicense() {
+        _uiState.update { it.copy(status = "开源版，无需激活") }
     }
 
     fun openLicenseSettings() {
         _uiState.update {
             it.copy(
                 selectedTab = AppTab.Settings,
-                licenseLimitNotice = null,
-                status = "可在版本与授权中激活 Pro"
+                status = "开源版，无使用限制"
             )
         }
     }
@@ -2206,6 +2517,7 @@ class MainViewModel(
         manualVoiceRoundJob = null
         stopAutoVoiceLoop(stopRecorder = true)
         container.voiceSessionController.requestStopVoiceSession()
+        viewModelScope.launch { VoiceSoundFeedback.playStopTone() }
         _uiState.update {
             it.copy(
                 continuousVoiceActive = false,
@@ -2600,6 +2912,7 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 lastVoiceCaptureSummary = null,
+                lastVoiceTtsError = null,
                 status = if (holdToTalkActive) "正在录音，松开发送语音" else "录音未开始：${it.audioDiagnostics.lastAudioError ?: "请检查麦克风权限或音频路由"}"
             )
         }
@@ -2665,6 +2978,7 @@ class MainViewModel(
                 } else {
                     Log.i(AiEarbudLog.TTS, "voice_round_tts_done replyChars=${result.assistantTurn.content.length}")
                 }
+                val ttsErrorMessage = ttsFailure?.safeUiMessage()
                 recordBetaEvent(
                     name = "voice_round_completed",
                     metadata = "source=hold transcript_chars=${stt.text.length} tts_ok=${ttsFailure == null} artifact=${result.generatedArtifact?.type.orEmpty()}"
@@ -2675,14 +2989,24 @@ class MainViewModel(
                     it.copy(
                         voiceProcessing = false,
                         lastVoiceTranscript = stt.text,
+                        lastVoiceReply = result.assistantTurn.content,
+                        lastVoiceTtsError = ttsErrorMessage,
                         lastVoiceCaptureSummary = captureSummary,
                         selectedTab = if (generatedArtifact != null) AppTab.Library else it.selectedTab,
                         selectedLibraryTab = if (generatedArtifact != null) LibraryTab.Artifacts else it.selectedLibraryTab,
                         selectedArtifactId = generatedArtifact?.id ?: it.selectedArtifactId,
                         artifactEditContent = generatedArtifact?.content ?: it.artifactEditContent,
                         lastInjectedMemorySnippets = result.injectedMemorySnippets,
+                        lastContextExplanations = result.contextExplanations,
                         lastWebSearchSnippets = result.webSearchSnippets,
                         pendingMemorySave = result.pendingMemorySave,
+                        pendingMemoryRecallQuery = result.pendingMemoryRecallQuery
+                            ?: it.pendingMemoryRecallQuery.takeIf { result.pendingMemoryRecallCandidates.isEmpty() },
+                        pendingMemoryRecallCandidates = result.pendingMemoryRecallCandidates
+                            .ifEmpty { if (result.clearsPendingMemoryRecall()) emptyList() else it.pendingMemoryRecallCandidates },
+                        pendingMemorySaveTargetCandidates = result.pendingMemorySaveTargetCandidates,
+                        selectedContextMemoryIds = result.contextMemoryIds,
+                        activeMemoryId = result.contextMemoryIds.toActiveMemoryId(it.activeMemoryId),
                         status = when {
                             generatedArtifact != null ->
                                 "已生成产出：${generatedArtifact.title}"
@@ -2691,7 +3015,7 @@ class MainViewModel(
                                 "已停止朗读"
 
                             ttsFailure != null ->
-                                "已生成回复，但朗读失败：${ttsFailure.safeUiMessage()}"
+                                "已听到并生成文字回复，但朗读失败：$ttsErrorMessage"
 
                             result.webSearchSummary != null ->
                                 "语音回合完成：联网搜索 ${result.webSearchSummary.statusText}"
@@ -2771,6 +3095,7 @@ class MainViewModel(
                             voiceListeningPaused = false,
                             voiceProcessing = false,
                             lastVoiceCaptureSummary = null,
+                            lastVoiceTtsError = null,
                             status = "正在听，你说完后会自动发送"
                         )
                     }
@@ -2912,6 +3237,10 @@ class MainViewModel(
             } else {
                 Log.i(AiEarbudLog.TTS, "voice_round_tts_done replyChars=${result.assistantTurn.content.length}")
             }
+            val ttsErrorMessage = ttsFailure?.safeUiMessage()
+            if (ttsFailure != null && autoContinue) {
+                continuousVoiceRequested = false
+            }
             recordBetaEvent(
                 name = "voice_round_completed",
                 metadata = "source=${if (autoContinue) "auto" else "voice"} transcript_chars=${combinedTranscript.length} tts_ok=${ttsFailure == null} artifact=${result.generatedArtifact?.type.orEmpty()}"
@@ -2926,14 +3255,26 @@ class MainViewModel(
                 it.copy(
                     voiceProcessing = false,
                     lastVoiceTranscript = combinedTranscript,
+                    lastVoiceReply = result.assistantTurn.content,
+                    lastVoiceTtsError = ttsErrorMessage,
                     lastVoiceCaptureSummary = captureSummary,
+                    continuousVoiceActive = if (ttsFailure != null && autoContinue) false else it.continuousVoiceActive,
+                    voiceListeningPaused = if (ttsFailure != null && autoContinue) true else it.voiceListeningPaused,
                     selectedTab = if (generatedArtifact != null) AppTab.Library else it.selectedTab,
                     selectedLibraryTab = if (generatedArtifact != null) LibraryTab.Artifacts else it.selectedLibraryTab,
                     selectedArtifactId = generatedArtifact?.id ?: it.selectedArtifactId,
                     artifactEditContent = generatedArtifact?.content ?: it.artifactEditContent,
                     lastInjectedMemorySnippets = result.injectedMemorySnippets,
+                    lastContextExplanations = result.contextExplanations,
                     lastWebSearchSnippets = result.webSearchSnippets,
                     pendingMemorySave = result.pendingMemorySave,
+                    pendingMemoryRecallQuery = result.pendingMemoryRecallQuery
+                        ?: it.pendingMemoryRecallQuery.takeIf { result.pendingMemoryRecallCandidates.isEmpty() },
+                    pendingMemoryRecallCandidates = result.pendingMemoryRecallCandidates
+                        .ifEmpty { if (result.clearsPendingMemoryRecall()) emptyList() else it.pendingMemoryRecallCandidates },
+                    pendingMemorySaveTargetCandidates = result.pendingMemorySaveTargetCandidates,
+                    selectedContextMemoryIds = result.contextMemoryIds,
+                    activeMemoryId = result.contextMemoryIds.toActiveMemoryId(it.activeMemoryId),
                     status = when {
                         generatedArtifact != null ->
                             "已生成产出：${generatedArtifact.title}"
@@ -2948,7 +3289,11 @@ class MainViewModel(
                             "已停止朗读"
 
                         ttsFailure != null ->
-                            "已生成回复，但朗读失败：${ttsFailure.safeUiMessage()}"
+                            if (autoContinue) {
+                                "已听到并生成文字回复，但朗读失败：$ttsErrorMessage。已暂停监听"
+                            } else {
+                                "已听到并生成文字回复，但朗读失败：$ttsErrorMessage"
+                            }
 
                         shouldContinue ->
                             "朗读完成，继续听"
@@ -3103,24 +3448,13 @@ class MainViewModel(
         }
     }
 
-    private fun canCreateDomain(state: MainUiState): Boolean =
-        state.licenseState.isPro ||
-            state.domains.count { it.id != BuiltInDomains.DEFAULT_DOMAIN_ID } < LicensePolicy.FREE_DOMAIN_LIMIT
-
-    private fun canCreateMemory(state: MainUiState): Boolean =
-        state.licenseState.isPro || state.allMemories.size < LicensePolicy.FREE_MEMORY_LIMIT
-
-    private fun canCreateArtifact(state: MainUiState): Boolean =
-        state.licenseState.isPro || state.outputArtifacts.size < LicensePolicy.FREE_ARTIFACT_LIMIT
+    private fun canCreateDomain(): Boolean = true
+    private fun canCreateMemory(): Boolean = true
+    private fun canCreateArtifact(): Boolean = true
 
     private fun licenseBlockForConversationText(text: String): String? {
-        val intent = ConversationIntentRouter.route(text) ?: return null
-        if (intent.action != ConversationWorkflowAction.GenerateArtifact) return null
-        return if (canCreateArtifact(_uiState.value)) {
-            null
-        } else {
-            "Free 体验版最多生成 ${LicensePolicy.FREE_ARTIFACT_LIMIT} 个成果。激活 Pro 后可继续生成本地产出。"
-        }
+        ConversationIntentRouter.route(text) ?: return null
+        return null
     }
 
     private fun MainUiState.toDiagnosticsExport(): String =
@@ -3218,6 +3552,8 @@ class MainViewModel(
             appendLine("recorder=${audioDiagnostics.recorderState} bytes=${audioDiagnostics.recorderBytes}")
             appendLine("capture=${lastVoiceCaptureSummary.orEmpty().redactedForExport()}")
             appendLine("transcript=${lastVoiceTranscript.orEmpty().take(300).redactedForExport()}")
+            appendLine("reply=${lastVoiceReply.orEmpty().take(500).redactedForExport()}")
+            appendLine("tts_error=${lastVoiceTtsError.orEmpty().redactedForExport()}")
             appendLine("tts=${audioDiagnostics.ttsState} warning=${audioDiagnostics.ttsWarning.orEmpty().redactedForExport()}")
             appendLine("audio_error=${audioDiagnostics.lastAudioError.orEmpty().redactedForExport()}")
             appendLine()
@@ -3378,9 +3714,6 @@ class MainViewModel(
         appendLine("pro_signal_count=${report.proSignalCount}")
         appendLine("plus_interest_count=${report.plusInterestCount}")
         appendLine("recommendation=${report.recommendation.redactedForExport()}")
-        report.signals.forEach { signal ->
-            appendLine("${signal.eventName}=${state.betaEvents.countByName(signal.eventName)} ${signal.kind.label} - ${signal.description.redactedForExport()}")
-        }
     }
 
     private fun List<BetaEventEntity>.countByName(name: String): Int =
@@ -3498,6 +3831,15 @@ class MainViewModel(
         viewModelScope.launch {
             val session = container.conversationRepository.createDebugSession(domainId)
             bindSession(session.id)
+            _uiState.update {
+                it.copy(
+                    activeMemoryId = null,
+                    selectedContextMemoryIds = emptyList(),
+                    pendingMemoryRecallQuery = null,
+                    pendingMemoryRecallCandidates = emptyList(),
+                    pendingMemorySaveTargetCandidates = emptyList()
+                )
+            }
         }
     }
 
@@ -3511,13 +3853,6 @@ class MainViewModel(
         }
     }
 
-    private fun observeLicense() {
-        viewModelScope.launch {
-            container.licenseRepository.licenseState.collect { license ->
-                _uiState.update { it.copy(licenseState = license) }
-            }
-        }
-    }
 
     private fun observeSettings() {
         viewModelScope.launch {
@@ -3613,12 +3948,11 @@ class MainViewModel(
         viewModelScope.launch {
             container.memoryRepository.observeActiveMemoryCards().collect { memories ->
                 _uiState.update {
-                    val domainMemories = memories.filter { memory -> memory.domainId == it.activeDomainId }
-                    val visible = if (it.memorySearchAppliedQuery.isBlank()) domainMemories else it.visibleMemories
+                    val visible = if (it.memorySearchAppliedQuery.isBlank()) memories else it.visibleMemories
                     it.copy(
                         allMemories = memories,
                         visibleMemories = visible,
-                        activeMemoryCount = domainMemories.size
+                        activeMemoryCount = memories.size
                     )
                 }
             }
@@ -3712,11 +4046,10 @@ class MainViewModel(
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val trimmedQuery = query.trim()
-            val domainId = _uiState.value.activeDomainId
             val visible = if (trimmedQuery.isBlank()) {
-                _uiState.value.allMemories.filter { it.domainId == domainId }
+                _uiState.value.allMemories
             } else {
-                container.memoryRepository.search(trimmedQuery, domainId = domainId)
+                container.memoryRepository.search(trimmedQuery, domainId = null)
             }
             _uiState.update {
                 it.copy(
@@ -3734,6 +4067,91 @@ class MainViewModel(
                 )
             }
         }
+    }
+
+    private fun loadMemorySourceTurns(memory: MemoryCardEntity) {
+        val sourceIds = memory.sourceTurnIdList()
+        if (sourceIds.isEmpty()) {
+            _uiState.update {
+                if (it.selectedMemoryId == memory.id) {
+                    it.copy(selectedMemorySourceTurns = emptyList())
+                } else {
+                    it
+                }
+            }
+            return
+        }
+        viewModelScope.launch {
+            val turns = withContext(Dispatchers.IO) {
+                container.database.turnDao().getTurnsByIds(sourceIds)
+            }
+            _uiState.update {
+                if (it.selectedMemoryId == memory.id) {
+                    it.copy(selectedMemorySourceTurns = turns)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    private suspend fun buildSelectedMemoryExportMarkdown(
+        selectedMemories: List<MemoryCardEntity>
+    ): String = withContext(Dispatchers.IO) {
+        val state = _uiState.value
+        val sourceTurnsByMemory = if (state.memoryExportIncludeSourceDialogue) {
+            selectedMemories.associate { memory ->
+                memory.id to container.database.turnDao().getTurnsByIds(memory.sourceTurnIdList())
+            }
+        } else {
+            emptyMap()
+        }
+        val localDraft = selectedMemories.toSelectedMemoryMarkdown(
+            template = state.memoryExportTemplate,
+            sourceTurnsByMemory = sourceTurnsByMemory
+        )
+        if (state.providerSettings.mockMode || state.memoryExportTemplate == MEMORY_EXPORT_TEMPLATE_RAW) {
+            return@withContext localDraft
+        }
+        val model = state.providerSettings.effectiveLlmModel()
+        runCatching {
+            container.llmProvider.complete(
+                ChatRequest(
+                    model = model,
+                    messages = listOf(
+                        ChatMessage(
+                            role = "system",
+                            content = """
+                                You are an AiEarbudMemory export skill.
+                                Produce a polished Chinese Markdown draft from selected user memories.
+                                Use only the supplied memories and source dialogue. Do not invent facts.
+                                If evidence is thin, say what still needs verification.
+                                Follow the requested output type and the user's answer style.
+                            """.trimIndent()
+                        ),
+                        ChatMessage(
+                            role = "user",
+                            content = """
+                                Output type: ${state.memoryExportTemplate.toMemoryExportTemplateLabel()}
+
+                                User answer style:
+                                ${state.providerSettings.promptPresetInstruction()}
+
+                                Selected memories and optional source dialogue:
+                                ${selectedMemories.toLlmExportContext(sourceTurnsByMemory)}
+
+                                Local fallback draft shape:
+                                ${localDraft.take(1800)}
+                            """.trimIndent()
+                        )
+                    ),
+                    temperature = 0.2,
+                    maxTokens = 1800
+                )
+            ).text.trim()
+        }.getOrNull()
+            ?.takeIf { it.length >= 80 && it.contains("#") }
+            ?: localDraft
     }
 
     class Factory(
@@ -3755,11 +4173,4 @@ class MainViewModel(
         private const val PROVIDER_SETTINGS_SAVE_DELAY_MS = 800L
     }
 }
-
-private fun TurnAssemblyDecision.logLabel(): String =
-    when (this) {
-        is TurnAssemblyDecision.Ignore -> "ignore:$reason"
-        is TurnAssemblyDecision.Hold -> "hold:$reason"
-        is TurnAssemblyDecision.Send -> "send:$reason"
-    }
 

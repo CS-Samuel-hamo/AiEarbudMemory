@@ -604,6 +604,19 @@ Install:
 .\tools\android\install_debug_apk.ps1
 ```
 
+Debug phone preflight:
+
+```powershell
+.\tools\android\install_debug_apk.ps1 -CheckOnly
+```
+
+The debug installer must not silently replace a same-package app signed by a
+different key. If ADB reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, it must
+explain the signature mismatch, leave phone data untouched, and require an
+explicit migration flag. `-AllowKeepDataUninstall` may use Android's keep-data
+uninstall path for local test migrations; `-AllowDataLossUninstall` may delete
+old app-local data and must be reserved for disposable test data.
+
 Install a signed Beta candidate:
 
 ```powershell

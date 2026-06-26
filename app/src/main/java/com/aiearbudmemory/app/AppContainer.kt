@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.aiearbudmemory.audio.AndroidTtsPlayer
 import com.aiearbudmemory.audio.AudioDiagnosticsRepository
+import com.aiearbudmemory.audio.HeadsetButtonController
 import com.aiearbudmemory.audio.PushToTalkRecorder
 import com.aiearbudmemory.audio.VoiceSessionController
 import com.aiearbudmemory.conversation.ConversationRepository
@@ -19,7 +20,6 @@ import com.aiearbudmemory.data.LocalDataImporter
 import com.aiearbudmemory.diagnostics.LocalCrashReporter
 import com.aiearbudmemory.export.MarkdownZipExporter
 import com.aiearbudmemory.external.NotionExporter
-import com.aiearbudmemory.license.LicenseRepository
 import com.aiearbudmemory.materials.DocumentMaterialReader
 import com.aiearbudmemory.materials.ImportedMaterialDocument
 import com.aiearbudmemory.memory.MemoryRepository
@@ -56,7 +56,6 @@ class AppContainer(context: Context) {
     val localDataExporter = LocalDataExporter(database)
     val localDataImporter = LocalDataImporter(database)
     val settingsRepository = SettingsRepository(appContext)
-    val licenseRepository = LicenseRepository(appContext)
     val notionExporter = NotionExporter()
 
     val localSttProvider = LocalSenseVoiceSttProvider(appContext)
@@ -119,6 +118,7 @@ class AppContainer(context: Context) {
         scope = appScope
     )
     val audioDiagnosticsRepository = AudioDiagnosticsRepository(voiceSessionController)
+    val headsetButtonController = HeadsetButtonController(appContext)
 
     fun openAsset(path: String): InputStream =
         appContext.assets.open(path)

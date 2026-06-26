@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -26,9 +25,9 @@ class AndroidKeystoreSecretStore(context: Context) : SecretStore {
             return
         }
         val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-        val iv = ByteArray(GCM_IV_BYTES).also { SecureRandom().nextBytes(it) }
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val iv = cipher.iv
         val payload = "${iv.base64()}:${encrypted.base64()}"
         preferences.edit().putString(alias, payload).apply()
     }

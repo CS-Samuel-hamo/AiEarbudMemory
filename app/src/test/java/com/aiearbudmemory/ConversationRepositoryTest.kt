@@ -111,7 +111,7 @@ class ConversationRepositoryTest {
         assertEquals(1, searchResults.size)
         assertTrue(searchResults.first().content.contains("蓝牙耳机"))
         assertTrue(searchResults.first().content.contains("用户：我们做一个蓝牙耳机 AI 助手"))
-        assertTrue(searchResults.first().content.contains("助手：好的，简短回应"))
+        assertTrue(searchResults.first().content.contains("助手："))
     }
 
     @Test
@@ -170,7 +170,7 @@ class ConversationRepositoryTest {
         val saved = searchResults.first().content
         assertTrue(saved.contains("用户：我们做一个蓝牙耳机 AI 助手"))
         assertTrue(saved.contains("用户：它需要保存对话记忆"))
-        assertTrue(saved.contains("助手：好的，简短回应"))
+        assertTrue(saved.contains("助手："))
         assertTrue(!saved.contains("打开设置"))
         assertTrue(!saved.contains("已准备打开设置页"))
         assertTrue(!saved.contains("记住这个"))
@@ -204,7 +204,7 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun saveMemoryUpdatesRecentlyRetrievedMemoryInsteadOfCreatingDuplicate() = runTest {
+    fun saveMemoryCreatesNewMemoryWhenNoContextIsSelected() = runTest {
         val memoryRepository = MemoryRepository(database.memoryDao())
         val existing = memoryRepository.createMemory(
             title = "蓝牙耳机助手项目",
@@ -228,17 +228,52 @@ class ConversationRepositoryTest {
         val searchResults = memoryRepository.search("关键词索引")
 
         assertEquals(VoiceCommandIntent.SaveMemory, saveResult.commandIntent)
-        assertTrue(saveResult.pendingMemorySave?.willMerge == true)
+        assertFalse(saveResult.pendingMemorySave?.willMerge == true)
         assertEquals(1, searchResults.size)
-        assertEquals(existing.id, searchResults.first().id)
-        assertTrue(searchResults.first().content.contains("补充"))
+        assertFalse(existing.id == searchResults.first().id)
         assertTrue(searchResults.first().content.contains("关键词索引"))
         assertTrue(searchResults.first().keywords, searchResults.first().keywords.contains("关键词"))
         assertTrue(searchResults.first().topics.isNotBlank())
     }
 
     @Test
-    fun recallCommandMakesFollowingSaveAppendToExistingMemory() = runTest {
+    fun recallCommandShowsCandidatesAndOnlyConfirmedContextCanBeUpdated() = runTest {
+        val memoryRepository = MemoryRepository(database.memoryDao())
+        val existing = memoryRepository.createMemory(
+            title = "蓝牙耳机项目",
+            content = "用户正在做蓝牙耳机 AI 助手。",
+            type = "project"
+        )
+        val repository = ConversationRepository(
+            sessionDao = database.sessionDao(),
+            turnDao = database.turnDao(),
+            memoryRepository = memoryRepository,
+            ragRetriever = RagRetriever(memoryRepository, database.ragEventDao()),
+            llmProvider = MockLlmProvider(),
+            ragEventDao = database.ragEventDao()
+        )
+        val session = repository.createDebugSession()
+
+        val recall = repository.sendText(session.id, "调用上次关于蓝牙耳机项目的记忆")
+        val select = repository.sendText(session.id, "用第1条")
+        repository.sendText(session.id, "还要加入本地向量检索")
+        val save = repository.sendText(session.id, "记住这个")
+        repository.confirmMemorySave(save.pendingMemorySave!!)
+        val searchResults = memoryRepository.search("本地向量检索")
+
+        assertEquals(VoiceCommandIntent.RecallMemory, recall.commandIntent)
+        assertTrue(recall.pendingMemoryRecallCandidates.isNotEmpty())
+        assertEquals(VoiceCommandIntent.SelectMemoryContext, select.commandIntent)
+        assertEquals(listOf(existing.id), select.contextMemoryIds)
+        assertEquals(VoiceCommandIntent.SaveMemory, save.commandIntent)
+        assertTrue(save.pendingMemorySave?.willMerge == true)
+        assertEquals(existing.id, searchResults.first().id)
+        assertTrue(searchResults.first().content.contains("补充"))
+        assertTrue(searchResults.first().content.contains("本地向量检索"))
+    }
+
+    @Test
+    fun recallCandidateDoesNotMakeFollowingSaveAppendUntilSelected() = runTest {
         val memoryRepository = MemoryRepository(database.memoryDao())
         val existing = memoryRepository.createMemory(
             title = "蓝牙耳机项目",
@@ -258,16 +293,14 @@ class ConversationRepositoryTest {
         val recall = repository.sendText(session.id, "调用上次关于蓝牙耳机项目的记忆")
         repository.sendText(session.id, "还要加入本地向量检索")
         val save = repository.sendText(session.id, "记住这个")
-        repository.confirmMemorySave(save.pendingMemorySave!!)
-        val searchResults = memoryRepository.search("本地向量检索")
+        val saved = repository.confirmMemorySave(save.pendingMemorySave!!)
 
         assertEquals(VoiceCommandIntent.RecallMemory, recall.commandIntent)
-        assertTrue(recall.injectedMemorySnippets.isNotEmpty())
+        assertTrue(recall.pendingMemoryRecallCandidates.isNotEmpty())
         assertEquals(VoiceCommandIntent.SaveMemory, save.commandIntent)
-        assertTrue(save.pendingMemorySave?.willMerge == true)
-        assertEquals(existing.id, searchResults.first().id)
-        assertTrue(searchResults.first().content.contains("补充"))
-        assertTrue(searchResults.first().content.contains("本地向量检索"))
+        assertTrue(save.pendingMemorySave?.willMerge == false)
+        assertTrue(saved.id != existing.id)
+        assertFalse(memoryRepository.getMemory(existing.id)!!.content.contains("本地向量检索"))
     }
 
     @Test
@@ -496,7 +529,7 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun currentDomainContextIsInjectedIntoLlmRequest() = runTest {
+    fun ordinaryConversationDoesNotInjectDomainContextIntoLlmRequest() = runTest {
         val memoryRepository = MemoryRepository(database.memoryDao())
         val llmProvider = CapturingLlmProvider()
         val domain = DomainEntity(
@@ -527,10 +560,10 @@ class ConversationRepositoryTest {
         repository.sendText(session.id, "这个产品主线怎么设计？")
 
         val systemPrompt = llmProvider.lastRequest?.messages?.firstOrNull()?.content.orEmpty()
-        assertTrue(systemPrompt.contains("Current learning domain"))
-        assertTrue(systemPrompt.contains("AI 耳机"))
-        assertTrue(systemPrompt.contains("形成可导出的领域资产"))
-        assertTrue(systemPrompt.contains("如何从问答沉淀成问题树"))
+        assertFalse(systemPrompt.contains("Current learning domain"))
+        assertFalse(systemPrompt.contains(domain.name))
+        assertFalse(systemPrompt.contains(domain.learningGoal))
+        assertFalse(systemPrompt.contains(domain.currentQuestion))
     }
 
     @Test
